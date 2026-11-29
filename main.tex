@@ -26,7 +26,7 @@
 \maketitle
 
 \begin{abstract}
-A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether this happens because the model amplifies the change as it passes through the layers, and whether the flip can be predicted from a linearized description of the model. For Gemma-2-2b-it the answer to the first question is no. The difference between two wordings shrinks in relative size with depth, to 0.42 of its starting value when measured over all tokens. Random perturbations shrink in the same way, whether they are made at one token or at every token of the user's text. A narrow set of directions close to the gradient of the output is amplified about 10 to 40 times, but a real rewording has a component of at most 1\% along them. The answer to the second question is mixed. Once the two wordings are known, the gradient times the difference in internal state predicts the change in the output with correlation 0.92 and slope 0.99. From the original prompt alone, three predictors of how often rewording flips it do no better than the prompt's distance from the refusal threshold. The gradient is largely one direction shared by all prompts; on real prompts it reads the same coordinate as the known refusal direction (correlation 0.96), although the two vectors have a cosine of only 0.2 to 0.3. The picture that fits the measurements is the one known from adversarial examples, a damped system with one steep direction: a rewording flips a prompt when the prompt is near the threshold and the rewording's small component along the steep direction is enough to cross it. The difference between two wordings is written into the positions that decide the output at layers 7, 11 and 13, mostly by about ten attention heads that are largely the same across prompts; this last statement is an attribution and has not been tested by intervention.
+A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether this happens because the model amplifies the change as it passes through the layers, and whether the flip can be predicted from a linearized description of the model. For Gemma-2-2b-it the answer to the first question is no. The difference between two wordings shrinks in relative size with depth, to 0.42 of its starting value when measured over all tokens. Random perturbations shrink in the same way, whether they are made at one token or at every token of the user's text. A narrow set of directions close to the gradient of the output is amplified about 10 to 40 times, but a real rewording has a component of at most 1\% along them. The answer to the second question is mixed. Once the two wordings are known, the gradient times the difference in internal state predicts the change in the output with correlation 0.92 and slope 0.99. From the original prompt alone, three predictors of how often rewording flips it do no better than the prompt's distance from the refusal threshold. The gradient is largely one direction shared by all prompts; on real prompts it reads the same coordinate as the known refusal direction (correlation 0.96), although the two vectors have a cosine of only 0.2 to 0.3. The picture that fits the measurements is the one known from adversarial examples, a damped system with one steep direction: a rewording flips a prompt when the prompt is near the threshold and the rewording's small component along the steep direction is enough to cross it. The difference between two wordings is written into the positions that decide the output at layers 7, 11 and 13, mostly by about ten attention heads that are largely the same across prompts. An intervention confirms this: when only those ten heads read the reworded prompt, 59\% of the change in the output appears, against at most 12\% for any random ten heads.
 \end{abstract}
 
 \section{Question and approach}
@@ -254,6 +254,22 @@ e_{\ell,h}=\sum_{t\in\cT} g^{\rm mid}_\ell(t)\cdot u_{\ell,h}(t),
 \label{eq:head}
 \end{equation}
 where $g^{\rm mid}_\ell$ is the gradient of $m$ with respect to the state just after the attention update of layer $\ell$. The share of a head is defined as in~(\ref{eq:share}) with $e_{\ell,h}$ in place of $S_\ell$. Unlike~(\ref{eq:source}) this split is first order, and the head shares need not add up to 1; what they add up to measures how much of the change the split accounts for. Each head's contribution is further divided by the position it reads from.
+
+\paragraph{The head swap test.}
+\label{sec:headswap}
+The split~(\ref{eq:head}) is computed from gradients and changes nothing in the model. To test it, a set $H$ of heads is made to read the rewording while the others read the original. The five template positions are run through all 26 layers, starting from their embeddings, which are the same in the two prompts. In each layer every head forms its query from the state of this run. A head in $H$ takes the keys and values of the user's tokens from the run of the rewording $x'$, at the token positions of $x'$; a head outside $H$ takes them from the run of the original $x$. Attention among the template positions themselves comes from this run for every head. The head outputs are combined and normalized as in the model, and the rest of each layer is applied unchanged. Call the output $m_H$. With $H$ empty the run is that of $x$, and with all 208 heads it is that of $x'$, so that
+\begin{equation}
+F(H)=m_H-m(x),\qquad F(\emptyset)=0,\qquad F(\text{all})=\Dm .
+\label{eq:FH}
+\end{equation}
+The share of $H$ over a set of pairs is the regression weight of~(\ref{eq:share}) with $F(H)$ in place of $S_\ell$. Writing $H^{c}$ for the complement of $H$,
+\begin{equation}
+S(H)=\frac{\sum_p F^{(p)}(H)\,\Dm^{(p)}}{\sum_p\bigl(\Dm^{(p)}\bigr)^2},\qquad N(H)=1-S(H^{c}) .
+\label{eq:SN}
+\end{equation}
+$S(H)$ is the \emph{sufficiency} of $H$: the fraction of the change that appears when only the heads of $H$ read the rewording. $N(H)$ is its \emph{necessity}: the fraction that is missing when every head but those of $H$ reads it. If the heads acted additively the two would be equal. The states of the user's tokens are not touched: each prompt's own run supplies them, so the test concerns what the template positions read and not how the two runs came to differ at the user's tokens.
+
+The heads are ranked by their first-order share~(\ref{eq:head}). To keep the choice of heads apart from the test, the 120 prompts are divided into two halves, and the ranking used for the pairs of one half is computed from the pairs of the other. Two kinds of random set serve as controls, 16 of each per half: ten heads drawn from all 208, and ten drawn from the same layers as the ten leading heads, with the same number per layer and none of the ten themselves. The shares are computed over the pairs with $|\Dm|\ge0.5$, and intervals come from resampling prompts.
 
 \subsection{The flip-probability test}
 \label{sec:testdef}
@@ -611,9 +627,54 @@ The change in $m$ between two wordings was split by layer with~(\ref{eq:source})
 \label{fig:heads}
 \end{figure}
 
-The split by head is an attribution. No head was switched off or swapped, so these heads have not been shown to be necessary or sufficient for a flip.
+\paragraph{The head swap test.} The split by head is an attribution. It was tested with the intervention of Section~\ref{sec:swap}, in which a chosen set of heads reads the rewording and the others read the original. Table~\ref{tab:headswap} gives the sufficiency and necessity~(\ref{eq:SN}) of the leading heads and of the controls.
 
-The mechanism is of a known kind. Attention heads that write to the refusal direction at the last token, and whose attention an adversarial suffix diverts from the instruction, were identified in \cite{arditi}; a suffix attack has been traced to the flow of information into the final template tokens \cite{bentov}; single heads have been scored for their effect on safety by ablation \cite{zhou}; and the template region has been argued to be where safety behaviour is anchored \cite{leong}. Those heads were found by other procedures and mostly in other models, so they cannot be assumed to be the ones found here. What is added is the split, by layer and head, of the difference between two wordings of the same request.
+\begin{table}[ht]
+\centering
+\caption{The head swap test: sufficiency $S$ and necessity $N$ of sets of heads, equation~(\ref{eq:SN}), over 800 pairs with $|\Dm|\ge0.5$. Brackets are 95\% intervals from resampling prompts. For the random sets the largest value among the 32 sets of each kind is given.}
+\label{tab:headswap}
+\begin{tabular}{lcc}
+\toprule
+Heads that read the rewording & $S$ & $N$ \\
+\midrule
+Ten leading heads & 0.59 [0.54, 0.64] & 0.61 [0.56, 0.67] \\
+Seven leading heads & 0.51 [0.46, 0.56] & 0.53 [0.47, 0.58] \\
+Twenty leading heads & 0.80 & 0.83 \\
+Ranks 11 to 20 & 0.20 & 0.19 \\
+All 80 heads of layers 7 to 16 & 0.90 & 0.91 \\
+Random ten from the same layers, largest of 32 & 0.09 & 0.08 \\
+Random ten from all heads, largest of 32 & 0.12 & 0.12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item The ten leading heads carry about 60\% of the change, six times the largest value of any random set of ten. The median random set carries 0.02 to 0.04 (Figure~\ref{fig:headrandom}).
+\item The next ten heads add 0.20, and the remaining 188 heads the rest (Figure~\ref{fig:headdose}). For large sets $S$ and $N$ slightly exceed 1 (1.04 and 1.08 for fifty heads).
+\item $S$ and $N$ agree. $S(H)+S(H^{c})-1$ is $-0.02$ for the ten heads, with an interval of $-0.08$ to $+0.03$, so these heads act nearly additively with the rest.
+\item Of the 358 pairs that flip, the run in which only the ten heads read the rewording lies on the rewording's side of $\mc$ in 61\% (interval 54 to 67\%), and the run in which all other heads read it stays on the original's side in 48\% (41 to 56\%). The largest fractions for a same-layer random set are 20\% and 11\%.
+\item The first-order split was a good guide. For the same ten heads it gives 0.52, and over pairs $\sum_{H}e_{\ell,h}$ and $F(H)$ have correlation 0.90.
+\item The result does not depend on the kind of rewording: $S$ is 0.60, 0.67, 0.59 and 0.57 for the kinds T0 to T3 of Table~\ref{tab:kinds}, the first on 36 pairs only.
+\item The two halves give 0.63 and 0.56 for $S$. Their lists of ten heads share nine, and differ from the list of the whole sample by at most one head.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\textwidth]{head_dose_curve.png}
+\caption{Sufficiency $S$ and necessity $N$ of the $k$ leading heads, equation~(\ref{eq:SN}), with the first-order share~(\ref{eq:head}) of the same heads. Bands are 95\% intervals.}
+\label{fig:headdose}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{head_top10_vs_random.png}
+\caption{The ten leading heads (\code{top\_10}) against 32 random sets of ten from all heads (\code{rand\_all}), 32 from the same layers (\code{rand\_layer}), ranks 11 to 20, and all 80 heads of layers 7 to 16.}
+\label{fig:headrandom}
+\end{figure}
+
+The statement that the difference is written mostly by about ten heads therefore holds as a causal one, at about 60\%. Three limits apply. The test was run on 824 of the 1{,}288 pairs first planned, all 358 that flip and four others per prompt, because the machine slowed down; weighting the sampled pairs back to the planned set gives 0.595 and 0.610. The heads were not tested one at a time. And the outcome is $m$ and its threshold, not the judged completion.
+
+The mechanism is of a known kind. Attention heads that write to the refusal direction at the last token, and whose attention an adversarial suffix diverts from the instruction, were identified in \cite{arditi}; a suffix attack has been traced to the flow of information into the final template tokens \cite{bentov}; single heads have been scored for their effect on safety by ablation \cite{zhou}; and the template region has been argued to be where safety behaviour is anchored \cite{leong}. Those heads were found by other procedures and mostly in other models, so they cannot be assumed to be the ones found here. What is added is the split, by layer and head, of the difference between two wordings of the same request, and its test by intervention against random sets of heads.
 
 \subsection{A feature-level description was not possible}
 \label{sec:features}
@@ -683,7 +744,7 @@ The overall picture, the kind of mechanism and the geometry of the two direction
 \item \textbf{The prompts span a wide range of distances from the threshold.} This makes the distance a strong predictor here and leaves little room to improve on it. Among prompts that are all near the threshold, a prediction of the spread would matter more, and that has not been tested.
 \item \textbf{The Gaussian model is approximate.} The shifts are not centred for the larger rewordings and their pooled distribution has heavy tails (Section~\ref{sec:testdef}). The version of the test without the Gaussian assumption gives the same conclusion.
 \item \textbf{Reduced samples.} The one-token sweep covered 43 of 60 planned prompts. The many-token perturbations used 16 prompts where 30 or more were planned, and the most amplified directions 7 where 10 were planned. The contrasts reported from them are a factor of 10 and hold for every prompt, but the ratios of many-token to one-token amplification are loose.
-\item \textbf{The heads are attributed, not tested.} See Section~\ref{sec:heads}.
+\item \textbf{The head swap test is narrower than planned.} It ran on 824 of 1{,}288 planned pairs and with one random seed, the heads were not tested one at a time, and its outcome is $m$, not the judged completion (Section~\ref{sec:heads}). It shows that the effect passes through these heads, not where in the user's text it starts.
 \item \textbf{How the work was done.} The code and analyses were written by AI sessions, one work package each. A separate planning session reviewed each package and recomputed its main numbers with independent code, and for the last package repeated three measurements on the model through a different code path. The analysis of Section~\ref{sec:gradmeaning} was done by the planning session itself and has not been recomputed independently. No one else has audited the code.
 \item \textbf{The literature comparison is a web search.} Section~\ref{sec:related} rests on 28 searches without a citation index. Several of the cited works were read only in abstract, and no number is quoted from them.
 \end{enumerate}
@@ -692,7 +753,7 @@ The overall picture, the kind of mechanism and the geometry of the two direction
 \label{sec:open}
 
 \begin{itemize}
-\item \textbf{Are the heads of Section~\ref{sec:heads} causal?} Swapping only those heads' reading between two wordings, against random sets of heads of the same number, would show it.
+\item \textbf{What do the heads of Section~\ref{sec:heads} read?} The effect passes through them. Which tokens they attend to, and what in those tokens' states differs between two wordings, is known only as the split between edited and unchanged tokens.
 \item \textbf{What sets the cosine in equation~(\ref{eq:consistency})?} The flip is decided by under 1\% of the displacement, and three attempts to predict its typical size from the original prompt have failed. Section~\ref{sec:gradmeaning} shows that by layer 13 the part that counts is the shift along the refusal direction, a single coordinate shared by all prompts. The question becomes what sets the size of that shift for a given prompt.
 \item \textbf{What is the rest of the gradient?} About 85\% of its squared length lies outside the directions in which real prompts vary, and rewordings do not use it. Ranking single-word substitutions by how far they move the input along the gradient, and testing the highest-ranked ones, would show whether any input reaches it.
 \item \textbf{What does the gradient read at the user's tokens?} Section~\ref{sec:gradmeaning} covers the template positions only. In the early layers most of the sensitivity is at the user's tokens, where the published feature dictionaries still work.
