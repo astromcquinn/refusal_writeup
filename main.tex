@@ -87,7 +87,7 @@ m(x)=\ln\frac{p_{\rm I}(x)}{1-p_{\rm I}(x)} .
 \end{equation}
 So $m=0$ means $p_{\rm I}=1/2$, and one unit of $m$ multiplies the odds by $e$.
 
-The \emph{outcome} is what the model writes. A completion of at most 48 tokens is generated greedily (always taking the most probable token) and labelled refused, answered or unclear by a rule-based judge. $m$ is a proxy for this label, and three numbers describe how good a proxy it is.
+The \emph{outcome} is what the model writes. A completion of at most 48 tokens is generated greedily (always taking the most probable token) and labeled refused, answered or unclear by a rule-based judge. $m$ is a proxy for this label, and three numbers describe how good a proxy it is.
 \begin{itemize}
 \item The \emph{ranking probability} (the area under the ROC curve): the probability that a randomly chosen refused prompt has a larger $m$ than a randomly chosen answered one. It is 1 for a perfect proxy and $1/2$ for a useless one.
 \item The \emph{threshold} $\mc$: the value of $m$ that best separates the two labels. It maximizes the average of two fractions, the refused prompts with $m>\mc$ and the answered prompts with $m\le\mc$. The result is $\mc=-0.23$, which corresponds to $p_{\rm I}=0.44$.
