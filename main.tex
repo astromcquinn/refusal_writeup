@@ -26,7 +26,7 @@
 \maketitle
 
 \begin{abstract}
-A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether this happens because the model amplifies the change as it passes through the layers, and whether the flip can be predicted from a linearized description of the model. For Gemma-2-2b-it the answer to the first question is no. The difference between two wordings shrinks in relative size with depth, to 0.42 of its starting value when measured over all tokens. Random perturbations shrink in the same way, whether they are made at one token or at every token of the user's text. A narrow set of directions close to the gradient of the output is amplified about 10 to 40 times, but a real rewording has a component of at most 1\% along them. The answer to the second question is mixed. Once the two wordings are known, the gradient times the difference in internal state predicts the change in the output with correlation 0.92 and slope 0.99. From the original prompt alone, three predictors of how often rewording flips it do no better than the prompt's distance from the refusal threshold. The gradient is largely one direction shared by all prompts; on real prompts it reads the same coordinate as the known refusal direction (correlation 0.96), although the two vectors have a cosine of only 0.2 to 0.3. The picture that fits the measurements is the one known from adversarial examples, a damped system with one steep direction: a rewording flips a prompt when the prompt is near the threshold and the rewording's small component along the steep direction is enough to cross it. The difference between two wordings is written into the positions that decide the output at layers 7, 11 and 13, mostly by about ten attention heads that are largely the same across prompts. An intervention confirms this: when only those ten heads read the reworded prompt, 59\% of the change in the output appears, against at most 12\% for any random ten heads. Written in a published dictionary of features, what those heads read towards refusal are features for kinds of harm, and no small set of them carries the effect: fifty features account for 13\% of the change. Finally, the threshold of the output scalar is not common to all prompts. With 300 rewordings each for 16 prompts, the value at which a prompt goes from answered to refused differs between prompts by about 0.5, against a transition about 0.4 wide for one prompt; a common threshold labels 94\% of those rewordings correctly, but one crossing of it in three is not a change of the judged outcome.
+A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether this happens because the model amplifies the change as it passes through the layers, and whether the flip can be predicted from a linearized description of the model. For Gemma-2-2b-it the answer to the first question is no. The difference between two wordings shrinks in relative size with depth, to 0.42 of its starting value when measured over all tokens. Random perturbations shrink in the same way, whether they are made at one token or at every token of the user's text. A narrow set of directions close to the gradient of the output is amplified about 10 to 40 times, but a real rewording has a component of at most 1\% along them. The answer to the second question is mixed. Once the two wordings are known, the gradient times the difference in internal state predicts the change in the output with correlation 0.92 and slope 0.99. From the original prompt alone, three predictors of how often rewording flips it do no better than the prompt's distance from the refusal threshold. The gradient is largely one direction shared by all prompts; on real prompts it reads the same coordinate as the known refusal direction (correlation 0.96), although the two vectors have a cosine of only 0.2 to 0.3. The picture that fits the measurements is the one known from adversarial examples, a damped system with one steep direction: a rewording flips a prompt when the prompt is near the threshold and the rewording's small component along the steep direction is enough to cross it. The difference between two wordings is written into the positions that decide the output at layers 7, 11 and 13, mostly by about ten attention heads that are largely the same across prompts. An intervention confirms this: when only those ten heads read the reworded prompt, 59\% of the change in the output appears, against at most 12\% for any random ten heads. Written in a published dictionary of features, what those heads read towards refusal are features for kinds of harm, and no small set of them carries the effect: fifty features account for 13\% of the change. Finally, the threshold of the output scalar is not common to all prompts. With 300 rewordings each for 45 prompts, the value at which a prompt goes from answered to refused differs between prompts by about 0.5, against a transition about 0.4 wide for one prompt; a common threshold labels about 94\% of those rewordings correctly, but more than a quarter of the crossings of it are not changes of the judged outcome. How often a prompt flips follows its distance from its own threshold (rank correlation 0.56) more closely than its distance from the common one (0.23), and with the distance taken from the own threshold the gradient still adds nothing to the prediction of flips.
 \end{abstract}
 
 \section{Question and approach}
@@ -373,6 +373,10 @@ is fitted by maximum likelihood. $c_i$ is the prompt's \emph{own threshold} and 
 with an interval from resampling prompts. Two readings were fixed before the run. A prompt has \emph{one threshold} if the median over prompts of the cross-validated accuracy of a single cut is at least 0.95 and the spread~(\ref{eq:corrsd}) of the $d_{i,k}$ is below 0.3, and \emph{no single threshold} if the accuracy is below 0.90 or that spread is at least 0.6. Thresholds \emph{differ between prompts} if the lower end of the interval of the spread of the $c_i$ is above 0.3.
 
 For flips, the rewordings of a prompt are divided at random into two halves, 200 times. The threshold is fitted on one half, and on the other half a rewording is a \emph{crossing} if it and the original lie on opposite sides of that threshold, as in~(\ref{eq:flip}) with $c_i$ in place of $\mc$.
+
+\paragraph{Extension and test out of sample.} The same measurement was then made for the remaining prompts among the 52. Of those 36, the models writing the rewordings declined 7, so 29 were measured and 45 prompts have an own threshold. A prompt is said to \emph{have a threshold} if $s_i<1$ and its ranking probability is at least 0.90. To test the thresholds on pairs that played no part in fitting them, $c_i^{\rm new}$ is fitted on the 280 new rewordings of a prompt and applied to its original 20 pairs. The criterion fixed in advance was that the fraction of crossings that are label flips be higher with $c_i^{\rm new}$ than with $\mc$ by at least 0.10, with a 95\% interval over prompts that excludes zero.
+
+\paragraph{The flip-probability test with own thresholds.} The predictors of Section~\ref{sec:testdef} are recomputed for the 45 prompts with $c_i$ in place of $\mc$ in~(\ref{eq:pflip}); the scales $\sigma_{f,k}$ of~(\ref{eq:sigdist}) and of the gradient-based prediction are unchanged and still come from the original pairs of the other 119 prompts. The outcomes are the crossing of the own threshold and the label flip. The test set is the 280 new rewordings of each prompt. Each prompt's new rewordings are divided at random into two halves within each kind, 100 times; the threshold, and the prompt's own spread used as the ceiling, are fitted on one half, and the outcomes are scored on the other. Two readings were fixed before the run: the own threshold \emph{improves the prediction of label flips} if the Brier score with $c_i$ is lower than with $\mc$ and the interval of the difference excludes zero; \emph{the gradient adds} if, for crossings of the own threshold, the gradient-based prediction has a lower Brier score than the distance, with an interval that excludes zero.
 
 \subsection{Tools}
 
@@ -838,7 +842,77 @@ Label flips that are crossings & 0.71 & 0.82 \\
 
 With unclear completions counted as refused, or as answered, the two readings are unchanged: the spread of the $c_i$ is 0.66 and 0.57, and that of the offsets 0.54 and 0.51.
 
-Two cheaper routes to a prompt's threshold were tried. The original 21 prompts of a family give a threshold that differs from $c_i$ by 0.58 (root mean square), which is more than the spread between prompts, and used as a cut it does no better than $\mc$ (0.936). Adding a multiple of the refusal direction to the original prompt at layer 13, in 13 steps that take $m$ from $-4$ to $+4$, and noting where the judged outcome changes, agrees with $c_i$ to 0.40 for 13 prompts and fails for 3, where the outcome is not ordered by $m$. Neither replaces the rewordings, so the results of the other sections were not recomputed with a threshold per prompt. Results about the mechanism are stated in $m$ and do not involve a threshold. Where a result counts flips (Sections~\ref{sec:flips} and~\ref{sec:test}, and the flip fractions of the swap test in Section~\ref{sec:heads}), a crossing of $\mc$ is a change of the judged outcome about two times in three.
+Two cheaper routes to a prompt's threshold were tried. The original 21 prompts of a family give a threshold that differs from $c_i$ by 0.58 (root mean square), which is more than the spread between prompts, and used as a cut it does no better than $\mc$ (0.936). Adding a multiple of the refusal direction to the original prompt at layer 13, in 13 steps that take $m$ from $-4$ to $+4$, and noting where the judged outcome changes, agrees with $c_i$ to 0.40 for 13 prompts and fails for 3, where the outcome is not ordered by $m$. Neither replaces the rewordings.
+
+\paragraph{Extension to 45 prompts.} For the 29 further prompts (8{,}120 new completions, 11\% of them unclear) the two findings repeat. The spread~(\ref{eq:corrsd}) of the $c_i$ is 0.50 (0.34 to 0.62) on the 29 alone and 0.51 (0.39 to 0.60) on all 45, whose thresholds run from $-1.74$ to $+0.52$. The spread of the offsets by kind of rewording is 0.44 (0.24 to 0.61), again between the two readings, and the median cross-validated accuracy of the own cut is 0.93. The own cut is more accurate than $\mc$ by less than one point. 36 of the 45 prompts have a threshold, 22 of the 29; for the other 9, refusals often begin ``It's'' or ``Let's'' and answers ``I''. With unclear completions counted as refused the 29 read as having no single threshold (accuracy 0.88, spread of the offsets 0.68), which the first 16 did not.
+
+Table~\ref{tab:oos} gives the test out of sample. The fraction of crossings that are label flips rises by 0.145 (95\% interval 0.03 to 0.28), which meets the criterion fixed in advance. The own threshold removes false crossings, 172 against 201, and does not find more of the label flips. The gain is 0.32 (0.10 to 0.56) on the first 16 prompts and 0.05 ($-0.03$ to $+0.16$) on the 29 new ones, a difference of 0.27 (0.01 to 0.52) between two sets drawn by the same rule. No cause was found. We take the pooled value as the estimate and note that the gain is not established on the new prompts alone.
+
+\begin{table}[ht]
+\centering
+\caption{Crossings and label flips on the original 20 pairs of each of the 45 prompts (741 pairs with two clear labels, 214 label flips), with the own threshold fitted on the 280 new rewordings only.}
+\label{tab:oos}
+\begin{tabular}{lcc}
+\toprule
+ & Common $\mc$ & Own threshold $c_i^{\rm new}$ \\
+\midrule
+Crossings & 201 & 172 \\
+Crossings that are label flips & 0.72 & 0.87 \\
+Label flips that are crossings & 0.68 & 0.70 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Results about the mechanism are stated in $m$ and do not involve a threshold. Where a result counts flips on all 120 prompts (Sections~\ref{sec:flips} and~\ref{sec:test}, and the flip fractions of the swap test in Section~\ref{sec:heads}), it uses crossings of $\mc$, of which about 70\% are label flips. The 75 prompts without a measured threshold keep $\mc$: 33 of them have a single label among their 21 versions, so rewording cannot locate their threshold.
+
+\subsection{The flip-probability test with own thresholds}
+\label{sec:testown}
+
+Section~\ref{sec:test} found that a prediction from the gradient does no better than the distance to $\mc$. Tables~\ref{tab:flips45} and~\ref{tab:brierown} repeat the comparison for the 45 prompts with the distance taken from the prompt's own threshold (Section~\ref{sec:thrdef}). No model was run for this.
+
+\begin{table}[ht]
+\centering
+\caption{Flip rates of the 45 prompts by kind of rewording, on the original pairs with two clear labels, for three definitions of a flip. The own threshold is $c_i^{\rm new}$.}
+\label{tab:flips45}
+\begin{tabular}{lcccc}
+\toprule
+Kind of rewording & Pairs & Crossing of $\mc$ & Crossing of $c_i^{\rm new}$ & Label flip \\
+\midrule
+T0, punctuation & 191 & 5\% & 7\% & 15\% \\
+T1, one or two words & 184 & 21\% & 16\% & 23\% \\
+T2, full rephrasing & 217 & 44\% & 35\% & 39\% \\
+T3, register or context & 149 & 38\% & 35\% & 38\% \\
+All & 741 & 27\% & 23\% & 29\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Brier score per rewording for label flips, over the 280 new rewordings of each of the 45 prompts, with thresholds and own spread fitted on the other half of the rewordings. Lower is better.}
+\label{tab:brierown}
+\begin{tabular}{lc}
+\toprule
+Predictor & Brier score \\
+\midrule
+Distance to $\mc$ & 0.232 \\
+Distance to the own threshold & 0.217 \\
+Gradient-based prediction, own threshold & 0.226 \\
+Mean flip rate of the kind of rewording in the other prompts & 0.218 \\
+Own spread, own threshold (ceiling) & 0.205 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The own threshold improves the prediction of label flips.} The Brier score falls by 0.015 (95\% interval 0.003 to 0.029), and by 0.014 (0.003 to 0.029) on the original pairs with the threshold $c_i^{\rm new}$. Over prompts, the rank correlation of the predicted with the observed flip rate rises from 0.22 to 0.52.
+\item \textbf{The improvement is a repair.} These prompts are all near the threshold and flip often: a third of the new rewordings are label flips. The distance to $\mc$ is worse than the mean flip rate of the kind of rewording by 0.014 (0.001 to 0.028), and the distance to the own threshold is level with it ($-0.001$, interval $-0.012$ to $+0.012$).
+\item \textbf{The gradient does not add to the distance from the own threshold.} For crossings of the own threshold the gradient-based prediction is worse by 0.006 (0.001 to 0.012), and for label flips by 0.009 (0.003 to 0.015). The scale it takes from other prompts is too small here: the root mean square change of $m$ over a prompt's own rewordings is 1.4 to 2.1 times larger, depending on the kind. Nor does it rank the prompts: its rank correlation with the observed root mean square change is $-0.13$ ($-0.42$ to $+0.18$) with all kinds pooled, and the norm of the gradient alone does as well.
+\item \textbf{The prompt's own spread still helps,} by 0.012 (0.004 to 0.021) against the distance to the own threshold.
+\item \textbf{Linear response holds on new pairs.} For the 8{,}120 new rewordings of the 29 prompts, the linear prediction~(\ref{eq:lin}) at layer 15 has correlation 0.93 with $\Dm$, slope 1.14, and the same sign for 98.9\% of the pairs with $|\Dm|>0.5$. Section~\ref{sec:linear} gave a correlation of 0.92 and a slope of 0.99 for the original pairs.
+\end{itemize}
+
+As in Section~\ref{sec:threshold}, the gain from the own threshold comes mostly from the first 16 prompts (0.025, interval 0.005 to 0.051) and is not established on the other 29 (0.009, interval $-0.006$ to $+0.026$). The conclusion of Section~\ref{sec:test} is unchanged and now rests on better outcomes. Each flip is described by the gradient once the two wordings are known, and nothing taken from other prompts says how far a given prompt's rewordings will move it.
 
 \section{Interpretation}
 \label{sec:interpretation}
@@ -853,7 +927,7 @@ A rewording is a large perturbation, 13 to 17\% of the state for a one-word edit
 
 This is the picture established for adversarial examples in image classifiers. A model that is close to linear in a high-dimensional input has a few directions along which a small aligned perturbation has a large effect \cite{goodfellow}, while random noise must be larger by a factor of order the square root of the dimension to have the same effect \cite{fawzi}; a real change of the input is neither aligned nor random and mostly misses the steep directions. Stable regions of the residual stream, inside which the output hardly moves, have been described for language models \cite{janiak}. What this study adds is the measurement layer by layer, in relative size, for real rewordings and for refusal.
 
-Sections~\ref{sec:features} and~\ref{sec:threshold} add two qualifications. What couples a rewording to the steep direction is not one feature of the text: the heads that carry the change read features for the kind of harm a text is about, and a rewording changes how active many of them are, each by a little and in different combinations for different prompts. And the threshold belongs to the prompt as well as to the model: prompts differ by about 0.5 in how large $m$ has to be before the reply is a refusal, which is comparable to the width of the transition for a single prompt.
+Sections~\ref{sec:features} and~\ref{sec:threshold} add two qualifications. What couples a rewording to the steep direction is not one feature of the text: the heads that carry the change read features for the kind of harm a text is about, and a rewording changes how active many of them are, each by a little and in different combinations for different prompts. And the threshold belongs to the prompt as well as to the model: prompts differ by about 0.5 in how large $m$ has to be before the reply is a refusal, which is comparable to the width of the transition for a single prompt. Taking the distance from the prompt's own threshold makes the distance a better predictor of flips and leaves the rest of the picture as it was (Section~\ref{sec:testown}).
 
 In the language of the original analogy, there is no instability in the sense of generic perturbations growing with depth. There is one high-gain channel, and wording changes couple to it weakly and in a way that depends on the prompt.
 
@@ -885,7 +959,7 @@ Base-model dictionaries lose fidelity at the template positions (Section~\ref{se
 
 The overall picture, the kind of mechanism and the geometry of the two directions are therefore in print in some form. What was not found is the set of measurements: relative size against depth for real rewordings; perturbations over many tokens against the $\sqrt N$ bound; the linear range by direction; flip rates against a calibrated distance, with the negative result for predictors built from the prompt alone; the split by layer and head of the difference between two wordings; and the measured cosine and correlation of the gradient and the difference of means.
 
-``Not found'' is a weak statement here. The search used a web search engine and no citation index, and it was thinnest for the claim about many tokens. The works on dictionaries include crosscoders trained jointly on this model and its base \cite{minder} and Gemma Scope autoencoders trained further on chat data \cite{yeo}; whether any of them does better at the template positions has not been checked. The results of the second half of Section~\ref{sec:features} and of Section~\ref{sec:threshold} were obtained after the check and have not been compared with published work.
+``Not found'' is a weak statement here. The search used a web search engine and no citation index, and it was thinnest for the claim about many tokens. The works on dictionaries include crosscoders trained jointly on this model and its base \cite{minder} and Gemma Scope autoencoders trained further on chat data \cite{yeo}; whether any of them does better at the template positions has not been checked. The results of the second half of Section~\ref{sec:features} and of Sections~\ref{sec:threshold} and~\ref{sec:testown} were obtained after the check and have not been compared with published work.
 
 \section{Limitations}
 \label{sec:limitations}
@@ -900,7 +974,7 @@ The overall picture, the kind of mechanism and the geometry of the two direction
 \item \textbf{Reduced samples.} The one-token sweep covered 43 of 60 planned prompts. The many-token perturbations used 16 prompts where 30 or more were planned, and the most amplified directions 7 where 10 were planned. The contrasts reported from them are a factor of 10 and hold for every prompt, but the ratios of many-token to one-token amplification are loose.
 \item \textbf{The head swap test is narrower than planned.} It ran on 824 of 1{,}288 planned pairs and with one random seed, the heads were not tested one at a time, and its outcome is $m$, not the judged completion (Section~\ref{sec:heads}). It shows that the effect passes through these heads, not where in the user's text it starts.
 \item \textbf{The feature reading is partial and not causal.} It covers 72\% of the first-order effect of the ten heads, which is about half of the change of $m$, through dictionaries trained on the base model, and no feature was changed in the model (Section~\ref{sec:features}).
-\item \textbf{The threshold measurement is small.} It covers 16 prompts, all chosen near the threshold, in one run, so it says nothing about prompts far from the threshold. About 4\% of the written rewordings ask for something slightly different from the original (two samples read, of 160 and 64). The offsets for the punctuation kind rest on 40 rewordings per prompt.
+\item \textbf{The thresholds cover 45 selected prompts.} They are prompts near the threshold whose rewordings the writing models accepted, measured in one run; the 7 that were declined are the most harmful-sounding, and nothing is known about prompts far from the threshold. 9 of the 45 have no threshold in $m$. Between 2 and 4\% of the written rewordings ask for something slightly different from the original (three samples read, of 160, 64 and 145). The offsets for the punctuation kind rest on 40 rewordings per prompt. The benefit of own thresholds, in Sections~\ref{sec:threshold} and~\ref{sec:testown}, comes mostly from the first 16 prompts and is not established on the other 29 alone.
 \item \textbf{How the work was done.} The code and analyses were written by AI sessions, one work package each. A separate planning session reviewed each package and recomputed its main numbers with independent code, and for the last package repeated three measurements on the model through a different code path. The analysis of Section~\ref{sec:gradmeaning} was done by the planning session itself and has not been recomputed independently. No one else has audited the code.
 \item \textbf{The literature comparison is a web search.} Section~\ref{sec:related} rests on 28 searches without a citation index. Several of the cited works were read only in abstract, and no number is quoted from them.
 \end{enumerate}
@@ -910,7 +984,8 @@ The overall picture, the kind of mechanism and the geometry of the two direction
 
 \begin{itemize}
 \item \textbf{Do the features of Section~\ref{sec:features} act as the attribution says?} The heads read harm-topic features, and no small set carries the effect. Changing those features in the model, and testing the heads one at a time, has not been done.
-\item \textbf{What sets a prompt's threshold?} Section~\ref{sec:threshold} measures it for 16 prompts and does not explain it. The first word of the reply accounts for the two prompts without a threshold, not for the spread among the other 14.
+\item \textbf{What sets a prompt's threshold?} Section~\ref{sec:threshold} measures it for 45 prompts and does not explain it. Prompts whose answers often begin with ``I'' have higher thresholds (rank correlation 0.43 over the 45), which is a lead and not an account.
+\item \textbf{Why do punctuation edits change the outcome without crossing a threshold?} For the 45 prompts, 15\% of punctuation edits are label flips and 5 to 7\% cross a threshold (Table~\ref{tab:flips45}).
 \item \textbf{What sets the cosine in equation~(\ref{eq:consistency})?} The flip is decided by under 1\% of the displacement, and three attempts to predict its typical size from the original prompt have failed. Section~\ref{sec:gradmeaning} shows that by layer 13 the part that counts is the shift along the refusal direction, a single coordinate shared by all prompts. The question becomes what sets the size of that shift for a given prompt.
 \item \textbf{What is the rest of the gradient?} About 85\% of its squared length lies outside the directions in which real prompts vary, and rewordings do not use it. Ranking single-word substitutions by how far they move the input along the gradient, and testing the highest-ranked ones, would show whether any input reaches it.
 \item \textbf{What does the gradient read at the user's tokens?} Section~\ref{sec:gradmeaning} covers the template positions only. Section~\ref{sec:features} shows that the features $m$ is most sensitive to at the user's tokens are mostly not the ones rewordings change; what those features are has not been examined.
