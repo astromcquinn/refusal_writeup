@@ -217,7 +217,7 @@ The quality of~(\ref{eq:lin}) over a set of pairs is described by three numbers:
 G_\ell=\nrm{g_\ell}{S}\,\nrm{h_\ell}{S} .
 \label{eq:G}
 \end{equation}
-We call $G_\ell$ the \emph{steepness}: the change in $m$ per unit of relative perturbation in the most effective direction. For any other displacement the first-order change is smaller by the cosine of its angle to the gradient,
+We call $G_\ell$ the \emph{steepness}: the change in $m$ per unit of relative perturbation in the most effective direction. Unlike the gain~(\ref{eq:gain}), it is not a ratio of two relative sizes, and it is much larger; Section~\ref{sec:amplified} explains why. For any other displacement the first-order change is smaller by the cosine of its angle to the gradient,
 \begin{equation}
 \Dm\simeq G_\ell\;\varepsilon_\ell(\Delta_\ell;S)\;\cos\theta_\ell,\qquad
 \cos\theta_\ell=\frac{\sum_{t\in S}g_\ell(t)\cdot\Delta_\ell(t)}{\nrm{g_\ell}{S}\,\nrm{\Delta_\ell}{S}} .
@@ -481,6 +481,30 @@ The gradient of $m$ is the exception in both experiments.
 Real rewordings barely point along these directions. For a small edit the cosine in~(\ref{eq:consistency}) has a median absolute value of 0.003 to 0.004 in layers 0 to 6 and 0.010 at layer 15, against 0.002 to 0.003 for random displacements with the same norm at every token.
 
 These numbers are consistent with each other to within their ranges. In the first six layers a small edit has $\varepsilon$ of 0.13 to 0.17, the steepness is 320 to 490 and the cosine 0.003 to 0.004, so equation~(\ref{eq:consistency}) gives $|\Dm|$ of 0.1 to 0.3. The measured median for these pairs is 0.25.
+
+\paragraph{Why the steepness is so much larger than the gain.} Along the gradient the template gain is about 10 to 20, while the steepness is several hundred. One might expect the two to be similar. They are not, because they measure different kinds of thing.
+
+The gain compares a size with a size. It is the relative size of the change at the last layer divided by the relative size of the perturbation that caused it. Both are fractions of the state, so the gain is a pure number. If the layers passed a perturbation on unchanged, the gain would be 1.
+
+The steepness compares two different quantities. It is the change in $m$, which is a log-odds, divided by the relative size of the perturbation. If the layers passed a perturbation on unchanged, the steepness would not be 1. It would be the steepness of the last step alone: the step that turns the final state into $m$.
+
+It helps to think of the model in two parts:
+\begin{enumerate}
+\item the layers, which carry the perturbation from layer $\ell$ to the template positions at the last layer;
+\item the readout, which turns the last state into the number $m$.
+\end{enumerate}
+The gain describes part~1 only. The steepness describes parts~1 and~2 together. Roughly,
+\begin{equation}
+\underbrace{G_\ell}_{\text{steepness}}\;\approx\;\underbrace{R_{\cT}(\ell\to 25)}_{\text{template gain (part 1)}}\;\times\;\underbrace{G^{\rm out}}_{\text{readout (part 2)}} ,
+\label{eq:Gsplit}
+\end{equation}
+where $R_{\cT}$ is the template gain of Section~\ref{sec:gain} and $G^{\rm out}$ is the change in $m$ per unit relative change of the last state at the template positions, in the direction to which $m$ is most sensitive. The two sides are equal only if the change that arrives at the last layer points exactly in that direction. Otherwise the right side is the larger, so the value of $G^{\rm out}$ worked out below is a lower bound.
+
+Putting in the numbers: the steepness is 320 to 490 and the template gain along the gradient is 11 to 21 in the linearized limit. Dividing one by the other, the readout contributes a factor of roughly 20 to 45. (The two medians come from different sets of prompts, 120 and 16, so this is only a rough split.) The all-token gain of 3 to 8 is not the number to use here. It averages the change over all the user's tokens, but $m$ reads only the template positions, and the gradient direction disturbs those more than it disturbs the user's tokens.
+
+The readout is steep for a simple reason. Each logit is the dot product of the normalized last state with a fixed vector belonging to that token. Normally the state points mostly in other directions, so the logits are moderate. If the whole state were turned towards the vector for the token \texttt{I}, that logit would be very large. Turning a small fraction $\varepsilon$ of the state that way adds $\varepsilon$ times this very large number. So a log-odds changes by tens of units per unit relative change of the state, even if nothing in between amplifies anything. This is a property of reading out a log-odds, not of the layers. We have not measured $G^{\rm out}$ directly, because the stored gradients stop at layer 15.
+
+So the two numbers do not conflict. The layers multiply a perturbation along the gradient by 10 to 20, and the readout turns each percent of relative change at the last layer into roughly 0.2 to 0.45 units of $m$. Together they give the steepness of several hundred, which is why 0.2\% of the state is enough to move $m$ by 0.8.
 
 \subsection{What the gradient direction is}
 \label{sec:gradmeaning}
