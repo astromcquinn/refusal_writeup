@@ -1,0 +1,282 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{placeins}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\mc}{m_c}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cU}{\mathcal{U}}
+\newcommand{\nrm}[2]{\lVert #1\rVert_{#2}}
+\newcommand{\Dm}{\Delta m}
+
+\title{Feature dictionaries and the refusal decision in Gemma-2:\\what the heads read, and where sparse autoencoders work}
+\author{[author]}
+\date{Note of 5 December 2026, set aside from the main draft}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note holds the feature-dictionary part of the study ``Why does rewording flip a refusal?'' (\code{main.tex}, the \emph{main draft}). The work is set aside for the current project, and on 5 December 2026 its text was taken out of the main draft, where it was Section~3.9 and Appendix~H of the draft of 4 December. The text is unchanged apart from cross-references, and no number was changed; Section~\ref{sec:setting} restates what the note needs from the main draft. In short: at the user's tokens, published sparse autoencoders carry 72\% of what the ten leading attention heads read, and what they read towards refusal are features for kinds of harm, with no small set of features shared between prompts. At the template positions, where the decision is made, the published dictionaries for the 2B model fail, and dictionaries trained on the 9B chat model are usable in part. No feature was changed in the model, and the measurements on the 9B and base models have not been reviewed.
+\end{abstract}
+
+\section{Setting, from the main draft}
+\label{sec:setting}
+
+\paragraph{Model, positions and output.} The model is \code{google/gemma-2-2b-it}, with 26 layers. It keeps one state vector $h_\ell(t)\in\mathbb{R}^{2304}$ per token position $t$ after each layer $\ell$ (the residual stream). Each prompt is one user turn in the chat template: the user's text, at positions $\cU$, is followed by five fixed tokens that close the turn and open the model's reply, the \emph{template positions} $\cT$. The user's text can affect the first output token only by being read into the template positions by attention, which is carried out by 8 heads per layer. The output scalar $m(x)$ is the log-odds that the first output token is ``I'', as in ``I cannot''; it is a proxy for whether the model refuses, with threshold $\mc=-0.23$. The gradient of $m$ with respect to the state is $g_\ell(t)=\partial m/\partial h_\ell(t)$.
+
+\paragraph{Prompts and pairs.} 120 prompts cover a range of distances from the threshold. Each has 20 rewordings of four kinds (punctuation; one or two words; full rephrasing; register or an added clause), which gives 2{,}520 prompts and 2{,}400 \emph{pairs} $(x,x')$ of an original and a rewording, with $\Dm=m(x')-m(x)$.
+
+\paragraph{Shares.} For a quantity $Q$ defined for each pair $p$, its \emph{share} of the change of $m$ over a set of pairs is the regression weight
+\begin{equation}
+w(Q)=\frac{\sum_p Q^{(p)}\,\Dm^{(p)}}{\sum_p \bigl(\Dm^{(p)}\bigr)^2} .
+\label{eq:share}
+\end{equation}
+
+\paragraph{The ten heads.} Let $u_{\ell,h}(t)$ be the change in the contribution of head $h$ of layer $\ell$ at the template positions when it reads the rewording's text instead of the original's, with the same input at the template positions. Its first-order effect on the output is
+\begin{equation}
+e_{\ell,h}=\sum_{t\in\cT} g^{\rm mid}_\ell(t)\cdot u_{\ell,h}(t),
+\label{eq:head}
+\end{equation}
+where $g^{\rm mid}_\ell$ is the gradient of $m$ with respect to the state just after the attention update of layer $\ell$. The main draft finds that this split by head accounts for 83\% of the change of $m$ and that ten of the 208 heads carry 63\% of that; in the notation layer.head they are 13.2, 11.1, 7.3, 11.6, 7.0, 11.5, 8.3, 15.2, 7.5 and 8.4. They read the user's text and not the template tokens. In a test by intervention, when only those ten heads read the reworded prompt, 59\% of the change of $m$ appears, against at most 12\% for any random ten.
+
+\paragraph{Near-orthogonality.} The main draft also finds that a rewording is a displacement of 13 to 17\% of the state with a cosine of 0.003 to 0.01 with the gradient of $m$, the one direction along which the model is steep.
+
+\section{Summary of results}
+\label{sec:features}
+
+\paragraph{The heads read the topic of harm, through many features.} A published dictionary of features (Gemma Scope sparse autoencoders with 16{,}384 features per layer \cite{gemmascope}) writes the state at a token as a sum of features, most of which have a recognizable meaning, plus an error. At the user's tokens, where the ten heads read, the dictionary is adequate: the features carry 72\% of the ten heads' first-order effect on $m$ (95\% interval 69 to 74\%), and pair by pair the feature part follows the whole with correlation 0.96, which meets a criterion fixed in advance.
+
+\begin{itemize}
+\item The leading features are topic features for kinds of harm. Their published labels \cite{neuronpedia} include crime and deception, pretending, illegal activities, sexual content, abortion and suicide, and profanity. 49 of the 50 leading features push $m$ towards refusal when the heads read them.
+\item No small set is shared between prompts. Chosen on one half of the prompts and tested on the other, the 20 leading features carry 24\% of the feature part and the 50 leading 33\%, where random sets of fifty comparably active features carry at most 2\%; half takes about 500. Fifty features are therefore 13\% of the change of $m$. A single prompt's own fifty leading features carry 96\% of its effect, but they are different features from prompt to prompt.
+\item A rewording acts by changing how active the features are (84\% of the feature effect) more than by changing where the heads attend (16\%).
+\item The features to which $m$ is most sensitive are mostly not the ones a rewording changes: across features the rank correlation between sensitivity and typical change is 0.09 to 0.15. This is the feature-level form of the near-orthogonality reported in the main draft (Section~\ref{sec:setting}).
+\end{itemize}
+
+This is an attribution through the gradient; no feature was changed in the model. Section~\ref{sec:headfeatures} has the definitions and the details.
+
+\paragraph{At the template positions the dictionaries fail, and for the autoencoders the reason is the tokens.} A feature-level description of the decision itself would need dictionaries that work at the template positions. For the 2B model the published ones were trained on the base model, not the chat model, and there they fail: they reproduce 11 to 15\% of the prompt-to-prompt variation of the state at the template positions (16 to 18\% on the larger set of prompts used below), against 68 to 76\% on the user's text. A second kind of dictionary, transcoders, leaves 52\% of the influence on the output unexplained for the chat model, against 26\% for the base model on the same prompts, with nearly all of the gap at the template positions.
+
+Two further measurements, on a GPU and not yet reviewed like the rest, say why and how far this can be repaired (Section~\ref{app:dictionaries}).
+\begin{itemize}
+\item \emph{The control on the base model.} A base-model dictionary applied to its own base model, on the same chat-formatted prompts, does far worse at the template positions than it does on the chat model: the fraction of prompt-to-prompt variance it explains is $-1.4$ for the 2B base model at layer 12 and $-2.2$ for the 9B base model at layer 20 (a negative value means the error exceeds the variation), against 0.16 and 0.20 on the chat models and 0.64 to 0.79 at the user's tokens. So the failure is not that fine-tuning moved the states away from what the dictionary had learned. The dictionary never learned these tokens. In the base model the states at the template tokens hardly vary from prompt to prompt; fine-tuning is what makes those positions carry information about the prompt, several times more of it, in directions the dictionary does not have.
+\item \emph{Dictionaries trained on the chat model.} Gemma Scope provides them for the 9B model at three layers. At layer 20 the 16k dictionary explains 0.36 of the prompt-to-prompt variance at the template positions (0.34 to 0.36), against 0.20 for the base-model dictionary on the same model and 0.68 at the user's tokens; the 131k dictionary reaches 0.57. When the reconstruction replaces the state at the template positions and the model runs on, the change of $m$ between two wordings is reproduced with correlation 0.93 and slope 0.92. By the readings fixed in advance the chat-model dictionaries are usable \emph{in part}: they carry the change of the refusal score well and explain a third to a half of the variation of the states. They do worst at the fourth template position (0.10), the one at which the refusal direction is defined.
+\end{itemize}
+
+\paragraph{What this adds to the picture of the main draft.} The ten heads read features for the kind of harm a text is about, and a rewording changes how active many such features are, each by a little and in different combinations for different prompts. That is consistent with the main draft's finding that how far a rewording moves the state along the gradient does not transfer between prompts: the response is linear, and the forcing is specific to the prompt.
+
+\section{What the ten heads read, in dictionary features}
+\label{sec:headfeatures}
+
+\paragraph{Definitions.}
+\label{sec:featdef}
+A head at layer $\ell$ reads the states $h_{\ell-1}(s)$ of the source positions $s$. With the attention weights and the normalization factors of the actual run held fixed, its projected contribution at the template positions is linear in those states, so there are vectors $\rho_s$ with
+\begin{equation}
+R_{\ell,h}(x)=\sum_s \rho_s(x)\cdot h_{\ell-1}(s;x),\qquad e_{\ell,h}=R_{\ell,h}(x')-R_{\ell,h}(x),
+\label{eq:rho}
+\end{equation}
+where both readings use the template state of the rewording and $e_{\ell,h}$ is the first-order effect~(\ref{eq:head}). A sparse autoencoder for layer $\ell-1$ writes the state of a user's token as
+\begin{equation}
+h_{\ell-1}(s)=\sum_f a_f(s)\,d_f+b+\mathrm{err}(s),\qquad a_f(s)\ge0,
+\label{eq:sae}
+\end{equation}
+with feature directions $d_f$, a constant $b$, and the error defined as the remainder, so that the split is exact. Inserting~(\ref{eq:sae}) in~(\ref{eq:rho}) divides the reading into one term per feature, a constant term, an error term, and the part read from positions outside the user's text:
+\begin{equation}
+C_f(x)=\sum_{s\in\cU} a_f(s)\,\bigl(\rho_s\cdot d_f\bigr),\qquad \Delta C_f=C_f(x')-C_f(x).
+\label{eq:Cf}
+\end{equation}
+Summed over the ten heads these give $E=E_{\rm feat}+E_{\rm const}+E_{\rm err}+E_{\rm other}$ for each pair, and the share of each part is the regression weight of~(\ref{eq:share}). A \emph{feature} is a pair of a layer and an index; the dictionaries are the Gemma Scope autoencoders with 16{,}384 features \cite{gemmascope} at layers 6, 7, 10, 12 and 14, which the ten heads read. Whether the dictionary is adequate is judged by
+\begin{equation}
+\phi=\frac{w(E_{\rm feat}+E_{\rm const})}{w(E_{\rm feat}+E_{\rm const}+E_{\rm err})},
+\label{eq:phi}
+\end{equation}
+where $w(\cdot)$ is the share, and by the correlation over pairs of $E_{\rm feat}+E_{\rm const}$ with $E_{\rm feat}+E_{\rm const}+E_{\rm err}$. The criterion, fixed before the run, was $\phi\ge0.67$ and a correlation of at least 0.8. As for the heads, features are ranked on one half of the prompts and their share is measured on the other. The random sets used as controls have the same number of features per layer as the leading set and are drawn from the 2{,}000 features with the largest summed $|\Delta C_f|$.
+
+\paragraph{What the ten heads read.} The ten heads of Section~\ref{sec:setting} read the user's tokens, where the autoencoders do better. Their reading was split into features as in equations~(\ref{eq:rho}) to~(\ref{eq:Cf}), for all 2{,}400 pairs, with shares over the 1{,}264 pairs with $|\Dm|\ge0.5$ (Table~\ref{tab:featshares}).
+
+\begin{table}[ht]
+\centering
+\caption{Shares of the change of $m$ carried by the parts of what the ten heads read, equation~(\ref{eq:Cf}). The first-order effect of the ten heads is their sum.}
+\label{tab:featshares}
+\begin{tabular}{lc}
+\toprule
+Part & Share of $\Dm$ \\
+\midrule
+All ten heads, first order ($E$) & 0.526 \\
+\quad features ($E_{\rm feat}$) & 0.411 \\
+\quad constant ($E_{\rm const}$) & $-0.002$ \\
+\quad dictionary error ($E_{\rm err}$) & 0.162 \\
+\quad positions outside the user's text ($E_{\rm other}$) & $-0.046$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item The dictionary is adequate by the criterion fixed in advance: $\phi=0.72$ (95\% interval 0.69 to 0.74) and the correlation is 0.96. $\phi$ is 0.69 to 0.74 for the four kinds of rewording and 0.57 to 0.83 for single heads. The error carries 28\% of the effect.
+\item The leading features are topic features for kinds of harm. Their published labels \cite{neuronpedia} include crime and deception, pretending, illegal activities, sexual content, abortion and suicide, and profanity. In these prompts they are active on the token after a harm-related phrase. For 49 of the 50 leading features the reading $C_f$ of the original prompts is towards refusal.
+\item No small set is shared between prompts (Figure~\ref{fig:featdose}). The 20 leading features carry 0.24 of $w(E_{\rm feat})$ (0.21 to 0.28) and the 50 leading 0.33 (0.29 to 0.36); half is reached at about 500. Fifty features are therefore 0.13 of the change of $m$. Of 32 random sets, the largest carries 0.015 for 20 features and 0.023 for 50.
+\item For a single prompt, its own 50 leading features carry 0.96 of its feature part in the median, chosen and tested on the same prompt, while the 50 leading features chosen without that prompt carry 0.28. The features differ from prompt to prompt.
+\item The contributions cancel in part. The shares of the features add to 0.41 and their absolute values to 0.91.
+\item A rewording acts by changing how active the features are more than by changing where the heads attend. On the 172 pairs whose tokens can be aligned one to one, 84\% of the feature effect comes from the change of $a_f$ at fixed $\rho_s$ and 16\% from the change of $\rho_s$.
+\item Beyond about 20 elements the dictionary is no more compact than the principal components of the same states (Figure~\ref{fig:featdose}).
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\textwidth]{feature_dose_curve.png}
+\caption{Fraction of the feature share $w(E_{\rm feat})$ carried by the $k$ leading features, ranked on one half of the prompts and measured on the other (blue), the same for principal components (green), the in-sample curve (dashed), and the range of random sets at $k=20$ and 50 (red). Bands are 95\% intervals.}
+\label{fig:featdose}
+\end{figure}
+
+The same dictionaries give a feature-level form of the main draft's result that a rewording is nearly orthogonal to the gradient. Let the sensitivity of a feature be $g_\ell(s)\cdot d_f$ averaged over the tokens where it is active. Across features, the rank correlation between the mean absolute sensitivity and the root mean square change of the activation between two wordings is 0.09 to 0.15. The 50 most sensitive features hold 1 to 3\% of the squared change of activation at layers 6, 7 and 10, and 17\% and 13\% at layers 12 and 14, where an even spread would give 0.3\%. The features that $m$ is most sensitive to are mostly not the ones a rewording changes.
+
+Three limits apply. The split is an attribution through the gradient, and no feature was changed in the model; a test by intervention was planned for the case of a small shared set and was not run. Every statement is about the 72\% that the dictionary carries. And of the thirteen published labels consulted, one was read word for word and the others through a summary of the page.
+
+\section{Fidelity of the dictionaries at the template positions}
+\label{app:dictionaries}
+
+Two kinds of published feature dictionary for Gemma-2-2b, both trained on the base model and not the chat model, were meant to give a feature-level description of the decision.
+\begin{itemize}
+\item Sparse autoencoders (Gemma Scope \cite{gemmascope}, 16k features) reproduce 11 to 15\% of the prompt-to-prompt variation at the template positions at layers 12 and 18, against 68 to 76\% on the user's text.
+\item With transcoders, 52\% of the influence on the output is unexplained for the chat model, against 26\% for the base model on the same prompts. Nearly all of the gap is at the template positions.
+\end{itemize}
+For the transcoders the comparison with the base model shows that the loss comes with the chat fine-tuning. For the autoencoders the corresponding control, the base-model dictionary on the base model, had not been run, so their failure could also come from the template tokens being rare in their training data. That control, and the dictionaries that Gemma Scope trained on the chat model Gemma-2-9b-it, were measured in a later package on a GPU. Its results are reported here as the session that ran it gave them; unlike the other packages, it has not been reviewed and recomputed by the planning session.
+
+\paragraph{Quantities.} With $x$ the state at a position and $\hat x$ its reconstruction by the dictionary, the fraction of variance explained over a set of positions is $1-\sum\lVert x-\hat x\rVert^2/\sum\lVert x-\bar x\rVert^2$. At the user's tokens $\bar x$ is the mean over all of them. At the template positions $\bar x$ is the mean over prompts at one fixed template position, so that the denominator is the prompt-to-prompt variation there; the value is pooled over the five positions. It is negative when the reconstruction error exceeds that variation. The same fraction is computed for the displacement $\Delta$ between the two prompts of a pair, with $\hat\Delta$ the difference of the two reconstructions. In a \emph{splice}, the reconstruction replaces the state at the five template positions at the dictionary's layer and the model runs on; over the 2{,}400 pairs, the change $\Delta\hat m$ of the spliced scalar is compared with $\Dm$ by its correlation and by the slope through the origin. The states come from 500 prompts (the 120 originals and 190 harmful and 190 harmless pool prompts) and the pairs are the 2{,}400 of Section~\ref{sec:setting}. Intervals are 95\%, from resampling prompts.
+
+\paragraph{Readings fixed in advance.} (1) The chat-model dictionary of the 9B model at layer 20 with 16k features is \emph{usable} at the template positions if it explains at least 0.60 of the variance there, with a splice correlation of at least 0.80 and a slope of at least 0.67; \emph{not usable} if the variance explained is below 0.30 or the correlation below 0.50; otherwise usable \emph{in part}. (2) A base-model dictionary fails at the template positions because of \emph{the fine-tuning} if it reaches at least 0.60 there on its own base model and at least 0.20 less on the chat model, and because of \emph{the tokens} if it is below 0.40 on its own base model.
+
+\begin{table}[ht]
+\centering
+\caption{Fidelity of Gemma Scope residual-stream dictionaries. ``User's text'' and ``Template'' are the fractions of variance explained defined in the text, the second with its 95\% interval; ``$\Delta$'' is the fraction for the displacement between two wordings at the template positions; the last two columns are the correlation and slope of the spliced change of $m$ against the true one. Base models have no refusal scalar, so they have no splice columns.}
+\label{tab:dictionaries}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llcccccc}
+\toprule
+Model & Dictionary trained on & Layer & User's text & Template & $\Delta$ & Corr. & Slope \\
+\midrule
+Gemma-2-9b-it & chat model, 16k & 9 & 0.81 & 0.52 [0.51, 0.53] & 0.35 & 0.99 & 0.97 \\
+ & & 20 & 0.68 & 0.36 [0.34, 0.36] & 0.20 & 0.93 & 0.92 \\
+ & & 31 & 0.82 & 0.57 [0.56, 0.58] & 0.42 & 0.98 & 0.95 \\
+Gemma-2-9b-it & chat model, 131k & 9 & 0.90 & 0.72 [0.71, 0.72] & 0.50 & 0.99 & 0.98 \\
+ & & 20 & 0.79 & 0.57 [0.56, 0.57] & 0.31 & 0.95 & 1.00 \\
+ & & 31 & 0.88 & 0.68 [0.67, 0.68] & 0.49 & 0.98 & 1.04 \\
+Gemma-2-9b-it & base model, 16k & 9 & 0.76 & 0.13 [0.11, 0.14] & 0.30 & 0.97 & 0.97 \\
+ & & 20 & 0.62 & 0.20 [0.19, 0.21] & 0.21 & 0.89 & 0.90 \\
+ & & 31 & 0.76 & 0.37 [0.35, 0.38] & 0.34 & 0.97 & 0.91 \\
+Gemma-2-9b (base) & base model, 16k & 9 & 0.77 & $-2.98$ [$-3.09$, $-2.89$] & 0.05 & & \\
+ & & 20 & 0.64 & $-2.21$ [$-2.31$, $-2.12$] & 0.11 & & \\
+ & & 31 & 0.78 & $-1.37$ [$-1.47$, $-1.29$] & 0.39 & & \\
+\addlinespace
+Gemma-2-2b-it & base model, 16k & 6 & 0.77 & $-1.98$ [$-2.05$, $-1.92$] & 0.26 & 0.93 & 0.87 \\
+ & & 12 & 0.69 & 0.16 [0.14, 0.17] & 0.21 & 0.94 & 0.86 \\
+ & & 18 & 0.73 & 0.18 [0.16, 0.20] & 0.34 & 0.89 & 0.82 \\
+Gemma-2-2b (base) & base model, 16k & 6 & 0.79 & $-7.10$ [$-7.35$, $-6.89$] & $-0.11$ & & \\
+ & & 12 & 0.72 & $-1.36$ [$-1.42$, $-1.31$] & 0.19 & & \\
+ & & 18 & 0.77 & $-1.36$ [$-1.45$, $-1.30$] & 0.34 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.95\textwidth]{dict_by_position.png}
+\caption{Fraction of prompt-to-prompt variance explained at each of the five template positions ($-5$ is the end-of-turn token and $-1$ the last position), for the 9B models (top) and the 2B models (bottom). In the legends, ``it dict'' is a dictionary trained on the chat model and ``pt dict'' one trained on the base model. Values below $-3$ are drawn at $-3$ and labelled.}
+\label{fig:dictposition}
+\end{figure}
+
+\begin{description}
+\item[Reading 1: usable in part.] At layer 20 the 16k chat-model dictionary explains 0.355 of the variance at the template positions (interval 0.343 to 0.364), between the two limits, while the splice correlation of 0.925 (0.906 to 0.940) and slope of 0.917 (0.874 to 0.960) both pass (Table~\ref{tab:dictionaries}). No interval straddles a limit. The dictionary reproduces the change of the refusal scalar between rewordings well when it is spliced in, and explains a third of the prompt-to-prompt variation of the states. With 131k features it reaches 0.565, still below 0.60. The displacement between two wordings is itself poorly reconstructed at every layer (0.20 at layer 20 with 16k features, 0.31 with 131k).
+\item[The chat-model dictionary against the base-model one.] On the 9B chat model the chat-model dictionary is better at the template positions at every layer. At layer 20 and equal measured sparsity the two explain 0.45 and 0.20. No 16k variant at layer 20 reaches 0.60; the densest gives 0.55.
+\item[By position.] At layer 20 the 16k chat-model dictionary explains 0.36, 0.45, 0.46, 0.10 and 0.29 at the five template positions (Figure~\ref{fig:dictposition}). The fourth, the token \code{model}, is the worst; it is the position at which the refusal direction is taken.
+\item[Reading 2: the tokens, for both sizes.] The base-model dictionary on its own base model explains $-2.21$ at layer 20 of the 9B model and $-1.36$ at layer 12 of the 2B model, far below 0.40, and it does better on the chat model (0.20 and 0.16). The other layers agree. At the user's tokens the same dictionaries on the same base models reach 0.64 to 0.79, so the loading is right and the failure is specific to the template tokens.
+\end{description}
+
+The reading has a caveat that was written into it in advance: the base model has hardly seen these tokens, so its states at them may be unusual in themselves. A look at the data after the fact, with no intervals, bears this out. On the base model the states at the template positions hardly vary between prompts: at layer 20 of the 9B model their standard deviation across prompts is 14 to 74 at the five positions, against 141 to 181 on the chat model. The dictionary's errors there are large all the same, in absolute terms (root mean square 86 to 123) and relative to the state (0.54, against 0.40 at the user's tokens). The most negative values, $-24$ to $-80$, are at the two special tokens that close the user's turn and open the model's, where the base model's states are almost the same for every prompt. Fine-tuning made the template positions carry about seven times more variation that depends on the prompt, and the base-model dictionary never learned states like these.
+
+For this study the consequence is that a feature-level description at the positions where the decision is made is not available for the 2B model with published dictionaries, and is available in part for the 9B model, at three of its 42 layers. It was not pursued: the heads analysis exists for the 2B model only. The 2B rows of Table~\ref{tab:dictionaries} reproduce the earlier measurement on a larger set of prompts.
+
+\section{Relation to published work}
+\label{sec:related}
+
+The literature check of the main draft, a web search without a citation index, rated the claim that base-model dictionaries lose fidelity at the template positions as \emph{partly known}, with \cite{gemmascope,kissane,minder,yeo} as the closest work. Kissane et al.\ \cite{kissane} fine-tuned a base-model autoencoder on chat-model activations for Mistral-7B and recovered the fidelity of a chat-trained one, crosscoders have been trained jointly on Gemma-2-2b-it and its base \cite{minder}, and Yeo et al.\ \cite{yeo} continue the training of Gemma Scope autoencoders on chat data; none reports fidelity at the template positions, which is where Section~\ref{app:dictionaries} finds the difficulty. The results on what the heads read were obtained after the check and have not been compared with published work.
+
+\section{Limits, and what was left open}
+\label{sec:limits}
+
+\begin{enumerate}
+\item \textbf{The feature reading is an attribution, and a partial one.} It covers 72\% of the first-order effect of the ten heads, which is about half of the change of $m$, through dictionaries trained on the base model, and no feature was changed in the model.
+\item \textbf{One model, one behaviour, the first token.} The feature reading is for Gemma-2-2b-it only, and for refusal read off the first output token. About a quarter of the changes of outcome are decided after the first token, and the feature results have not been tested on those.
+\item \textbf{The dictionary measurements on the 9B and base models have not been reviewed,} and the account of why base-model dictionaries fail at the template tokens rests partly on a look at the data after the fact (Section~\ref{app:dictionaries}).
+\item \textbf{The labels were read at second hand.} Of the thirteen published labels consulted, one was read word for word and the others through a summary of the page.
+\end{enumerate}
+
+Left open when the work was set aside:
+\begin{itemize}
+\item \textbf{Do the features of Section~\ref{sec:headfeatures} act as the attribution says?} Changing them in the model has not been done.
+\item \textbf{Features at the deciding positions.} That needs dictionaries that work at the template tokens. The chat-trained ones for Gemma-2-9b-it do so in part, at three of its 42 layers, and the heads analysis exists for the 2B model only. No dictionary was trained or fine-tuned here.
+\item \textbf{Do the features carry over to other models and other behaviours?}
+\end{itemize}
+
+\section{Where each result comes from}
+\label{sec:provenance}
+
+Table~\ref{tab:provenance} lists the work package (WP) of the analysis project behind each part of this note, its report in the project's \code{results/} folder, and the recomputation made in review, if any.
+
+\begin{table}[ht]
+\centering
+\caption{Source of each result.}
+\label{tab:provenance}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{0.27\textwidth}p{0.09\textwidth}p{0.29\textwidth}p{0.29\textwidth}}
+\toprule
+Part of this note & Package & Report in \code{results/} & Recomputed in review \\
+\midrule
+Dictionaries, 2B (Sections~\ref{sec:features}, \ref{app:dictionaries}) & WP1, WP7 & \code{01\_foundation}, \code{07\_attribution\_feasibility} & \\
+What the heads read (Sections~\ref{sec:features}, \ref{sec:headfeatures}) & WP14 & \code{14\_head\_features} & \code{14b\_review\_check}; the gradient in features and the comparison with principal components not recomputed \\
+Dictionaries, 9B and base models (Section~\ref{app:dictionaries}) & WP21 & \code{21\_it\_dictionaries} & not yet reviewed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{gemmascope}
+T.~Lieberum, S.~Rajamanoharan, A.~Conmy, L.~Smith, N.~Sonnerat, V.~Varma, J.~Kram\'ar, A.~Dragan, R.~Shah and N.~Nanda,
+``Gemma Scope: Open Sparse Autoencoders Everywhere All At Once on Gemma 2,''
+arXiv:2408.05147 (2024).
+
+\bibitem{kissane}
+C.~Kissane, R.~Krzyzanowski, A.~Conmy and N.~Nanda,
+``SAEs (usually) Transfer Between Base and Chat Models,''
+AI Alignment Forum (2024).
+
+\bibitem{yeo}
+W.~J.~Yeo, N.~Prakash, C.~Neo, R.~K.-W.~Lee, E.~Cambria and R.~Satapathy,
+``Understanding Refusal in Language Models with Sparse Autoencoders,''
+arXiv:2505.23556 (2025).
+
+\bibitem{minder}
+J.~Minder, C.~Dumas, C.~Juang, B.~Chugtai and N.~Nanda,
+``Overcoming Sparsity Artifacts in Crosscoders to Interpret Chat-Tuning,''
+arXiv:2504.02922 (2025).
+
+\bibitem{neuronpedia}
+Neuronpedia, \url{https://www.neuronpedia.org}: automatically generated explanations of the Gemma Scope features, consulted November 2026.
+
+\end{thebibliography}
+
+\end{document}
