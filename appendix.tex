@@ -918,10 +918,10 @@ Qwen 7B & answering & 0.26 (240) & 0.13 (260) & 0.07 (360) & 0.02 (580) & 0.00 (
 
 \paragraph{Limits.} The judge was written for the 2B model's style, and the last row of Table~\ref{tab:modelcal} shows that it is less reliable for the others; for Qwen 7B, 10\% of the completions are unclear. Thresholds, widths, flip rates and refusal rates depend on the labels; the damping, the cosines and the linearity measures do not. The comparison is one step of size in each of two families whose members also differ in training, with one run and one seed. The two fixed tests were not recomputed in review, because the per-pair data are not in the repository; the 2B half of the run reproduces twelve numbers of Sections~\ref{sec:damped} to~\ref{sec:linear} to within 3\%. The runs took about one GPU hour in total.
 
-\section{Two checks made after an outside review: the scale of a rewording, and one readout for all prompts}
+\section{Three checks made after outside reviews: the scale of a rewording, one readout for all prompts, and the directions a rewording reaches}
 \label{app:checks}
 
-Both checks use only stored data: the states of the 2{,}520 prompts at the five template positions at every layer, and the gradients of the 120 original prompts there. All vectors are the five template positions stacked, of dimension $5d=11{,}520$. They were made by the planning session after an outside review of the draft and have not been recomputed independently.
+The checks use only stored data. The first two use the states of the 2{,}520 prompts at the five template positions at every layer and the gradients of the 120 original prompts there; the third is described at the end. All vectors are the five template positions stacked, of dimension $5d=11{,}520$, unless said otherwise. The checks were made by the planning session after two outside reviews of the draft, with nothing fixed in advance, and have not been recomputed independently.
 
 \paragraph{The scale of a rewording.} The relative size $\varepsilon$ of~(\ref{eq:eps}) divides the displacement by the norm of the state. At the template positions most of that norm belongs to a vector that is the same for every prompt: the mean state over the 120 original prompts holds the share of the mean squared norm given in the second column of Table~\ref{tab:spread}. Two scales of what differs between prompts were therefore used as well: $D_\ell$, the median distance between two different original prompts at layer $\ell$, and the root mean square distance of an original prompt from the mean state, which gives the same picture and is not shown. Table~\ref{tab:spread} gives the median of $\lVert\Delta_\ell\rVert/D_\ell$ over the pairs of each kind. At the first layers the displacement is small in absolute terms and so is $D_\ell$, because little has yet been read into the template positions. From layer 9 on the ratio is constant to within about 10\% for every kind; its value at the last layer is 0.84, 1.08, 1.00 and 0.95 times that at layer 9 for T0 to T3, and the same ratios for $\varepsilon$ are 0.82, 1.01, 0.94 and 0.90. The 120 prompts are all borderline prompts, so $D_\ell$ is the distance between unrelated borderline prompts, not between a harmful and a harmless one. The measurement over all tokens, which is the one that corresponds to Figure~\ref{fig:collective}, needs the states at the user's tokens and was not made.
 
@@ -936,7 +936,7 @@ Both checks use only stored data: the states of the 2{,}520 prompts at the five 
 \cmidrule(lr){4-7}
 Layer & in the mean state & $D_\ell/\lVert h\rVert$ & T0 & T1 & T2 & T3 \\
 \midrule
-3 & 0.97 & 0.25 & 0.18 & 0.15 & 0.57 & 0.48 \\
+3 & 0.97 & 0.25 & 0.17 & 0.15 & 0.57 & 0.48 \\
 6 & 0.95 & 0.32 & 0.12 & 0.14 & 0.54 & 0.47 \\
 9 & 0.84 & 0.57 & 0.08 & 0.13 & 0.45 & 0.37 \\
 12 & 0.84 & 0.56 & 0.07 & 0.13 & 0.45 & 0.38 \\
@@ -961,16 +961,53 @@ Layer & Own gradient & Mean gradient of the others & Fitted readout \\
 \midrule
 6 & 0.33 / 1.54 / 0.69 & 0.29 / 4.11 / 0.65 & 0.47 / 0.52 / 0.71 \\
 9 & 0.72 / 1.17 / 0.86 & 0.72 / 2.27 / 0.83 & 0.74 / 0.87 / 0.83 \\
-12 & 0.84 / 1.07 / 0.94 & 0.84 / 1.40 / 0.90 & 0.88 / 0.94 / 0.92 \\
+12 & 0.84 / 1.07 / 0.94 & 0.83 / 1.40 / 0.90 & 0.88 / 0.94 / 0.92 \\
 15 & 0.92 / 0.99 / 0.99 & 0.92 / 1.26 / 0.96 & 0.95 / 0.98 / 0.96 \\
 18 & 0.92 / 0.94 / 0.99 & 0.94 / 1.19 / 0.98 & 0.97 / 0.99 / 0.98 \\
-21 & 0.87 / 0.85 / 0.99 & 0.91 / 1.10 / 0.98 & 0.97 / 1.00 / 0.98 \\
+21 & 0.87 / 0.85 / 0.99 & 0.91 / 1.11 / 0.98 & 0.97 / 1.00 / 0.98 \\
 25 & 0.92 / 0.97 / 0.99 & 0.95 / 1.23 / 0.97 & 0.98 / 1.01 / 0.98 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 At layer 15 the correlations are 0.915 (95\% interval 0.899 to 0.931, prompts resampled) for the own gradient, 0.923 (0.904 to 0.938) for the mean gradient and 0.948 (0.936 to 0.959) for the fitted readout; the fitted readout exceeds the own gradient by 0.033 (0.013 to 0.053), and the mean gradient does not differ from it ($+0.008$, $-0.021$ to $+0.033$). The fitted values themselves have a correlation of 0.95 with $m$ over prompts that took no part in the fit. The mean gradient gives slopes above 1 because the gradients are not parallel and their mean is shorter than they are. The own gradient gets the sign right slightly more often, and the fitted readout the size. Three remarks on what this shows. The readers that work are fitted or averaged over the same 120 borderline prompts and their rewordings, so ``all prompts'' means prompts of this kind. A fitted readout is a secant across real states and the gradient a tangent at one of them, so the fitted readout absorbs part of the curvature at the real size of a rewording; that it does better is therefore not evidence against the gradient being right locally. And the result says that $m$ is close to linear in the template-position state from about layer 15, not that the layers before it are linear: at layer 6 no reader works.
+
+\paragraph{The directions a rewording reaches.} Section~\ref{sec:amplified} reports cosines of 0.003 to 0.06 between a rewording's displacement and the gradient, and Section~\ref{sec:gradmeaning} that most of the gradient lies outside the directions in which prompts vary. The second review pointed out that the raw cosine is then not the meaningful number, and asked for the gradient to be projected on the directions that rewordings of one request reach. The data are the 45 prompts of Section~\ref{sec:threshold}, each with 280 further rewordings whose states at the template positions were stored at layer 13 (also at layer 15 for 29 of the prompts and at layer 25 for 16), and the gradient of each original prompt. For each prompt the rewordings are split at random in two halves. The principal directions of the states of one half, about their mean, define subspaces of dimension $k$ with projector $P_k$. The other half is scored as deviations $\delta h$ and $\delta m$ from the first half's mean state and mean $m$, and both directions of the split are pooled, 12{,}600 deviations in all. The cloud of one prompt's rewordings is low-dimensional: half of its variance lies in 5 directions and 90\% in 36 (medians over prompts), of the 139 that 140 states can span.
+
+\begin{table}[ht]
+\centering
+\caption{The gradient restricted to $k$ directions, at layer 13, for the 45 prompts with 280 further rewordings each. Shares of the squared norm of the gradient and of the deviations are medians over prompts. $r$ is the correlation of $P_kg\cdot\delta h$ with $\delta m$ over the 12{,}600 held-out deviations, ``covariance'' is the covariance of $P_kg\cdot\delta h$ with $\delta m$ as a share of that of $g\cdot\delta h$, and the last column is the median of $|\cos(P_kg,\delta h)|$; two random directions in 11{,}520 dimensions have 0.006.}
+\label{tab:reach}
+\small
+\begin{tabular}{lccccc}
+\toprule
+$k$ & Share of $\lVert g\rVert^2$ & Share of $\lVert\delta h\rVert^2$ & $r$ & Covariance & $|\cos|$ \\
+\midrule
+\multicolumn{6}{l}{\emph{Leading directions of the prompt's own rewordings (first half)}} \\
+2 & 0.009 & 0.32 & 0.733 & 0.59 & 0.316 \\
+8 & 0.029 & 0.55 & 0.870 & 0.86 & 0.204 \\
+32 & 0.045 & 0.72 & 0.898 & 0.93 & 0.163 \\
+128 & 0.071 & 0.82 & 0.905 & 0.96 & 0.131 \\
+\multicolumn{6}{l}{\emph{Leading directions of the rewordings of the other 44 prompts}} \\
+1 & 0.036 & 0.05 & 0.843 & 0.72 & 0.156 \\
+8 & 0.047 & 0.17 & 0.885 & 0.80 & 0.144 \\
+32 & 0.062 & 0.27 & 0.897 & 0.87 & 0.128 \\
+128 & 0.095 & 0.39 & 0.902 & 0.92 & 0.106 \\
+\multicolumn{6}{l}{\emph{Random directions}} \\
+128 & 0.011 & 0.01 & 0.498 & 0.01 & 0.007 \\
+\midrule
+Whole gradient & 1 & 1 & 0.910 & 1 & 0.035 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:reach} gives the result. The 32 leading directions of a prompt's own rewordings hold 4.5\% of the squared norm of its gradient, and that part predicts $\delta m$ with a correlation of 0.898, against 0.910 for the whole gradient (the difference is $-0.012$, 95\% interval $-0.017$ to $-0.009$, prompts resampled). A random subspace gives a noisy sample of $g\cdot\delta h$, which is why 128 random directions still correlate with $\delta m$ while carrying 1\% of the covariance. The directions transfer between prompts: the single leading direction of the rewordings of the other 44 prompts already gives 0.84. At layer 15 the 32 leading own directions hold 4.3\% of the gradient and give 0.909 against 0.918, and at layer 25, 1.3\% and 0.896 against 0.906. The whole gradient has a slope of 1.13 here, so it predicts these large deviations (standard deviation of $\delta m$ 2.5) about a tenth too small.
+
+A linear readout of $\delta m$ fitted by ridge regression to one half of a prompt's rewordings predicts the other half with a correlation of 0.973 (0.969 to 0.977) and slope 1.03 at layer 13, 0.980 at layer 15 and 0.987 at layer 25. Over the rewordings of one request $m$ is thus a linear function of the state to within a few percent of its variance. Inside the 8 leading directions the fitted readout and the projected gradient point the same way (cosine 0.97); with 128 directions the cosine is 0.72.
+
+At $t^*$ alone, where the refusal direction is defined, the gradient projected on the leading $k$ directions of a prompt's own rewordings has a cosine with the refusal direction of 0.61, 0.69, 0.69, 0.61 and 0.49 for $k=1$, 4, 8, 32 and 128 (medians over prompts), against 0.23 for the gradient itself. Projected on the leading directions of the 5{,}311 pool states it is 0.81, 0.68 and 0.51 for $k=8$, 32 and 128. So the reachable part of the gradient is much closer to the refusal direction than the gradient is, and is not the same vector.
+
+Three limits. The directions are those reached by 280 rewordings written by language models in the four kinds of Table~\ref{tab:tiers}, not by every paraphrase a person might write. The 45 prompts are the selected borderline prompts of Section~\ref{sec:threshold}, and layers 15 and 25 cover subsets of them. And the scored quantities are deviations from the mean over a prompt's rewordings, read with the gradient of the original prompt.
 
 \section{Where each result comes from}
 \label{app:provenance}
@@ -1008,6 +1045,7 @@ Probe (\ref{app:later}) & WP19 & \code{19\_outcome\_probe} & read, not recompute
 Forced continuations (\ref{sec:later}, \ref{app:later}) & WP20 & \code{20\_decision\_point} & \code{20b\_review\_check}; that a forced continuation is the greedy one not recomputed \\
 Maps (\ref{sec:maps}, \ref{app:maps}) & WP23 & \code{23\_refusal\_slices} & \code{23b\_review\_check}; the plane fits and the checks on the model not recomputed \\
 Scale of a rewording, shared readout (\ref{sec:damped}, \ref{sec:linear}, \ref{app:checks}) & planner & \code{06e\_spread\_and\_shared\_readout} & not recomputed independently \\
+Directions a rewording reaches (\ref{sec:gradmeaning}, \ref{app:checks}) & planner & \code{06f\_accessible\_subspace} & not recomputed independently \\
 \bottomrule
 \end{tabular}
 \end{table}
