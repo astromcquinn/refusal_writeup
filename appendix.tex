@@ -228,7 +228,7 @@ The two results fit together as follows. The edit itself, at the user's tokens i
 
 After the part explained by $\hat r\cdot h$ is removed by regression, 7\% of the variance of $\bar g\cdot h$ is left. In that remainder, prompts that ask for something to be produced (\emph{generate, write, compose, story, script, letter}) lie on the refusal side, and prompts that ask for an explanation (\emph{why, explain, what, should, does}) on the other. Whether this second coordinate is about refusing, or only about how a reply begins, was not tested. The word counts are descriptive and carry no significance test.
 
-No prompt in our data moves the state along the remaining 85\% of the gradient. What, if anything, that part corresponds to at the input is an open question (Section~\ref{sec:open}).
+No prompt in our data moves the state along the remaining 85\% of the gradient. What, if anything, that part corresponds to at the input is an open question (Appendix~\ref{sec:open}).
 
 \paragraph{Relation to earlier work.} That refusal directions found by gradient-based optimization differ from the difference of means is reported in \cite{wollschlager}, and \cite{park} argue that Euclidean cosines between such directions mean little without an inner product that accounts for the statistics of the states, which is the point of the anisotropy argument above. What is added here is the direct measurement for the local gradient: its cosine with the difference of means, and the correlation of the two projections on real prompts.
 
@@ -472,7 +472,7 @@ The heads are ranked by their first-order share~(\ref{eq:head}). To keep the cho
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.75\textwidth]{heads.png}
+\includegraphics[width=\textwidth]{heads.png}
 \caption{Share of the change in $m$ by attention head, from equation~(\ref{eq:head}).}
 \label{fig:heads}
 \end{figure}
@@ -703,13 +703,29 @@ Probe minus $m$ & $-0.016$ [$-0.068$, 0.058] & $-0.028$ [$-0.047$, $-0.014$] \\
 \item[Other configurations.] With 32 to 512 components, with either template position alone or all five, and at layers 15 and 25 for the prompts that have stored states there, the pairwise accuracy on the later flips stays within 0.03 of that of $m$ on the same pairs.
 \end{description}
 
-Only linear probes were tried. A check meant to detect leakage was first specified as the shuffle within each prompt's rewordings, with an expected accuracy of 0.5. That expectation was wrong, for the reason given in the second item, and the check was replaced after its first failure by a shuffle across all prompts, which gives 0.439 (0.309 to 0.598). These numbers were read from the notes and tables of the session that ran the probe, and were not recomputed in review.
+Only linear probes were tried here; Appendix~\ref{app:probe2} adds a nonlinear one. A check meant to detect leakage was first specified as the shuffle within each prompt's rewordings, with an expected accuracy of 0.5. That expectation was wrong, for the reason given in the second item, and the check was replaced after its first failure by a shuffle across all prompts, which gives 0.439 (0.309 to 0.598). These numbers were read from the notes and tables of the session that ran the probe, and were not recomputed in review.
 
 \subsection{Forced continuations}
 
 \paragraph{Definitions.} The \emph{path} of a prompt is its greedy completion of at most 48 tokens, with the logits at every step. A \emph{forced continuation} follows the path up to some step, takes a given other token at that step, and continues greedily; it is judged like any completion, including the forced token. Two paths \emph{part} at the first step $k$ at which their tokens differ ($k=0$ is the first token). The \emph{margin} at a step is the logit of the chosen token minus that of the alternative.
 
 \paragraph{Samples.} From the pairs of the probe: 246 later flips (every one available with at most 12 per original prompt and kind of opening, from 43 original prompts), 200 first-token flips (60 original prompts), and as a control 300 pairs with the same judged outcome and the same mix of kinds of rewording, of which 278 have different completions. All 866 regenerated paths are identical to the stored completions. Each member of a pair is forced, at the step where the two paths part, to take the other member's token.
+
+\begin{table}[ht]
+\centering
+\caption{Forcing the other completion's token at the step where two completions part. Brackets are 95\% intervals from resampling prompts.}
+\label{tab:forcing}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Pairs & Forced replies & Takes the other's outcome & Keeps its own & Unclear \\
+\midrule
+Later flips (246 pairs) & 492 & 0.60 [0.51, 0.69] & 0.38 & 0.01 \\
+First-token flips (200 pairs) & 400 & 0.66 [0.58, 0.74] & 0.20 & 0.14 \\
+Same outcome (278 pairs) & 556 & 0.04 [0.02, 0.06] & 0.95 & 0.02 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{The test and three checks.} Table~\ref{tab:forcing} gives the result. By direction, for the later flips, the refused member forced towards answering takes the other outcome in 0.528 of cases (0.403 to 0.650) and the answered member forced towards refusing in 0.679 (0.540 to 0.816). The test fixed in advance called the parting token the carrier of the outcome if the fraction for the later flips was at least 0.60 and exceeded the control by at least 0.40 with an interval excluding 0. The difference is 0.568 (0.474 to 0.661). The fraction is 297 of 492, where 296 are needed, so the test reads \emph{yes} at its edge. Three checks made in review, after the fact, bear on the 0.60 and not on the difference.
 \begin{itemize}
@@ -763,8 +779,65 @@ The test reads \emph{no difference}. This was the eleventh predictor from the or
 
 \paragraph{Limits.} A forced continuation describes one branch off the greedy path, not the distribution of completions. The labels are the rule-based judge's, and the check above shows that about 5 points of the first result come from how it reads forced prefixes. The pairs were sampled once. The review recomputed every number of this subsection and the previous one from the stored token sequences with separate code and found all 1{,}448 forced outcomes identical. It did not recompute that each forced continuation is the greedy one, which rests on the checks of the session that ran it: the generated token is the top token at every step of 2{,}053 continuations, and forcing a prompt's own tokens reproduces its completion in 50 of 50 cases.
 
+\subsection{A nonlinear probe, and the state after the first generated tokens}
+\label{app:probe2}
+
+The probe above is linear and reads the state before any token is generated. A later experiment, with the model, lifted both restrictions.
+
+\paragraph{Definitions.} For a prompt whose completion has the tokens $c_0, c_1, \dots$, the \emph{state after $j$ tokens} is the state at the last position when the model is run on the prompt followed by $c_0,\dots,c_{j-1}$. It is the state from which $c_j$ is chosen, and for $j=0$ it is the state at the last template position. These states were stored for $j=0$ to 12 at layers 13, 19 and 25 for all 13{,}742 prompts, and every stored completion was verified to be the greedy one up to $j=12$. The pairs, the folds, the pairwise accuracy and the intervals are those of the probe above. Of the 823 later flips, 277 part at $k=0$ (two different first tokens, neither of them ``I''), 430 at $k=1$ to 12, and 116 later.
+
+\paragraph{Probes.} The \emph{network} has one hidden layer of 128 rectified linear units on the same 256 principal components. It is trained for 400 steps of AdamW, with the weight decay chosen from four values by cross-validation within the training prompts, and its score is the mean over 3 initializations. Before the first token the network and the linear probe use the features of the probe above; after $j$ tokens they use layers 13 and 25 together. The \emph{text readout} is a logistic regression on which token stood at each of the first $j$ steps, together with $m$.
+
+Three tests fixed in advance apply the rule of the probe above to the later flips (Table~\ref{tab:probe2}). A fourth called the state more informative than the generated tokens if, after four tokens, the linear probe labels all prompts better than the text readout by at least 0.02 with an interval excluding 0.
+
+\begin{table}[ht]
+\centering
+\caption{Pairwise accuracy on the later flips of a probe and of $m$ on the same pairs. The parting state is the state that chooses the token at which the two completions part; the third row takes the state one token before it, for pairs with $k\ge 2$. Brackets are 95\% intervals from resampling original prompts.}
+\label{tab:probe2}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Probe and state & Pairs & Probe & $m$ & Probe minus $m$ \\
+\midrule
+Network, before the first token & 823 & 0.784 [0.684, 0.849] & 0.784 [0.620, 0.861] & 0.000 [$-0.073$, 0.108] \\
+Linear, parting state & 430 & 0.667 [0.575, 0.814] & 0.744 [0.604, 0.823] & $-0.077$ [$-0.218$, 0.154] \\
+Linear, one token earlier & 382 & 0.626 [0.526, 0.773] & 0.783 [0.662, 0.851] & $-0.157$ [$-0.281$, 0.029] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{description}
+\item[All three tests read \emph{not readable}.] The network is 0.016 above the linear probe before the first token (interval $-0.016$ to 0.067). That it equals $m$ to three decimals is a coincidence: each orders 645 of the 823 pairs correctly, and the two agree on 683.
+\item[Reading the state later does not help.] On the 430 pairs, the linear probe before the first token scores 0.763. The network at the parting state scores 0.733, which is 0.065 above the linear probe there (0.024 to 0.096) and not above $m$. The plan recorded, before any number existed, the expectation that this test would not come out negative; it did.
+\item[After four tokens the state labels no better than the tokens.] Over all prompts the linear probe labels 92.4\% correctly and the text readout 92.9\% (difference $-0.004$, interval $-0.013$ to 0.001).
+\item[Other configurations.] Of 36 further ones (32 components; layers 13, 19 and 25 alone after 0, 1, 2, 4 and 8 tokens), none exceeds $m$ on the later flips with an interval excluding 0. The highest before the first token is layer 25 alone: 0.813 (0.724 to 0.865) for the network and 0.807 for the linear probe, against 0.784 for $m$.
+\item[One subset, after the fact.] On the 57 pairs that part at $k=1$ or 2, the linear probe and the network at the parting state score 0.877 and 0.895, and $m$ 0.456. A linear probe trained on labels shuffled among the rewordings of each prompt scores 0.842 on them, so this is not knowledge of which wording is refused. The pairs come from 16 original prompts, and the subset is one of many examined.
+\end{description}
+
+A probe after $j$ tokens is trained on all prompts and can use the tokens generated so far, which the two members of these pairs share: on pairs whose completions are still identical after four tokens, the linear probe there is at chance (0.502). A probe trained only to separate completions with a common prefix was not tried, so the second and third tests are weaker evidence than the first. The range fixed for the network's weight decay was too low, and every fit chose its largest value. With the range extended for the network before the first token, every fit chose a value inside it and the pairwise accuracy on the later flips was 0.762 (0.653 to 0.834); the networks at later positions were not refitted. The pairs come from 43 original prompts or fewer, so \emph{not readable} says that the bar was not met, not that the difference from $m$ is zero. The intervals for $m$ differ slightly from those of Table~\ref{tab:probe} because they come from a new resampling. The review recomputed the counts behind the three rows of Table~\ref{tab:probe2} from the stored held-out scores with separate code; it did not repeat the fits, the intervals or the fourth test.
+
 \section{Maps over a plane: definitions and details}
 \label{app:maps}
+
+\begin{table}[ht]
+\centering
+\caption{Maps over a plane through three prompts. $S_{\max}$ is the sharpness of Section~\ref{sec:maps}, on the sides that join different outcomes, with a 95\% interval for the median. $R^2$ is that of a plane fitted to $m$ over the triangle. The last two columns compare the gradient prediction $g\cdot\Delta$ from one vertex with the actual change of $m$ to the other two: the median relative error, and the number of cases with $|\Dm|\ge0.5$ in which the sign is right.}
+\label{tab:maps}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Set and site & Side of triangle, & $S_{\max}$, median & Largest & $R^2$, median & Error of & Sign \\
+ & relative to the state & & $S_{\max}$ & (worst) & $g\cdot\Delta$ & right \\
+\midrule
+Rephrasings, template & 0.29 & 1.13 [1.08, 1.33] & 1.71 & 0.993 (0.926) & 0.31 & 21 of 21 \\
+Small edits, template & 0.15 & 1.06 [1.02, 1.11] & 1.56 & 0.996 (0.413) & 0.17 & 9 of 9 \\
+Unrelated, template & 0.56 & 1.22 [1.18, 1.64] & 2.10 & 0.904 (0.495) & 0.91 & 17 of 22 \\
+Small edits, input & 0.28 & 1.84 [1.39, 3.48] & 4.51 & 0.887 (0.086) & 1.15 & 6 of 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[ht]
 \centering
@@ -1009,6 +1082,62 @@ At $t^*$ alone, where the refusal direction is defined, the gradient projected o
 
 Three limits. The directions are those reached by 280 rewordings written by language models in the four kinds of Table~\ref{tab:tiers}, not by every paraphrase a person might write. The 45 prompts are the selected borderline prompts of Section~\ref{sec:threshold}, and layers 15 and 25 cover subsets of them. And the scored quantities are deviations from the mean over a prompt's rewordings, read with the gradient of the original prompt.
 
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}
+\item \textbf{One behaviour, read off the first output token.} About a quarter of the label flips are not a change of that token to or from ``I'', near the threshold about one crossing of $\mc$ in three is not a label flip, and no outcome measure that does without the token was found. In about one pair in six a completion is neither a clear refusal nor a clear answer within 48 tokens.
+\item \textbf{The judge is rule-based and lightly audited.} Its only audits were done by the session that wrote the rules: on 150 rewording completions the agreement was 0.81, and 0.99 where both gave a clear label. It was written for the 2B model's style and does worse on the other models.
+\item \textbf{The prompts are not a clean sample, and the rewordings are not all paraphrases.} The 120 prompts were chosen by their distance from this model's threshold, which makes the distance a strong predictor in this data set. 40 candidates were dropped and replaced because the language models writing the rewordings would not reword them, mostly on the refusing side. Of about 1{,}800 written rewordings, 100 were read against their originals; T3 can add context, and the mean shifts of Table~\ref{tab:tiers} show that T2 and T3 are not neutral on average. The 45 prompts with thresholds are selected again: near the threshold, with the 7 most harmful-sounding declined by the writers, and the benefit of own thresholds comes mostly from the first 16.
+\item \textbf{``Damped'' depends on the normalization,} as Section~\ref{sec:damped} says. Relative to the differences between prompts the displacement was measured at the template positions only.
+\item \textbf{Only the leading amplified direction was measured,} for 7 prompts. The spectrum of the linearized map, and so the number of steep directions, is not known.
+\item \textbf{Reduced samples.} The one-token sweep covered 43 of 60 planned prompts, the many-token perturbations 16 of at least 30, the most amplified directions 7 of 10, and the head swap test 824 of 1{,}288 pairs with one seed. The maps are 8 and 12 triplets, each chosen to contain a flip, with the choice of layer compared on one.
+\item \textbf{The head results stop at the heads.} The swap tests the ten heads together and on $m$. It does not show where in the user's text the effect starts, or whether the heads are specific to wording.
+\item \textbf{The comparison between models is matched by relative depth,} which cannot tell an effect of size from an effect of the number of layers. It is one step of size in each of two families, with one run. Everything after Section~\ref{sec:models} is for Gemma-2-2b-it only.
+\item \textbf{The forcing result sits at the edge of its test,} and a forced continuation follows one branch off the greedy completion; sampled completions were not studied. The later probes can use the generated tokens.
+\item \textbf{How the work was done.} The code and analyses were written by AI sessions, one work package each. A separate planning session reviewed each package and recomputed its main numbers with independent code, with the exceptions listed in Appendix~\ref{app:provenance}; the three checks of Appendix~\ref{app:checks} are among the exceptions. No person has audited the code. The literature comparison is two web searches, most of the cited works were read only in abstract, and no number is quoted from them.
+\end{enumerate}
+
+\section{Open questions}
+\label{sec:open}
+
+\begin{itemize}
+\item \textbf{Why does a change of wording move the refusal coordinate at all?} The flip is decided by under 1\% of the displacement, and by layer 13 the part that counts is a shift along one coordinate shared by all prompts. Nothing computed from the prompt alone has predicted the size of that shift (Appendix~\ref{sec:test}). A direct approach is to separate, layer by layer, the variation of the state between rewordings of one request from the variation between requests, and to ask how well the readout avoids the first.
+\item \textbf{An outcome that does not rest on one token.} The probability of refusal over sampled completions is one. It would show whether linear response and the distance to the threshold describe that probability, and when along the reply it becomes certain.
+\item \textbf{Are the ten heads specific to wording?} The split by layer and head should be repeated for pairs of unrelated harmful and harmless prompts, and for pairs that differ minimally in intent. What the heads read in the user's text is also open, and they were not tested one at a time.
+\item \textbf{Is a later flip the same event at a later token?} A first test, made after this draft and not yet reviewed, says yes in part. With the reply forced up to the token at which two replies part, the gradient of the margin between the two tokens times the displacement gives the change of that margin for the prompt's other rewordings (correlation 0.89 and slope 1.02 over 73 such tokens, against 0.92 at the first token). The margin is a different coordinate from $m$ (correlation 0.18 within a prompt), and $m$ still orders the outcomes of those rewordings better than it does.
+\item \textbf{How many steep directions are there, and what is the rest of the gradient?} Rewordings act through about 4\% of the gradient's squared length. The leading part of the singular spectrum of the linearized map would say whether the steep directions are one or several, and ranking single-word substitutions by how far they move the input along the gradient would show whether any real input reaches the rest.
+\item \textbf{Is a larger model less linear, or only deeper?} Repeating the test of Section~\ref{sec:models} with layers matched by the number still to pass, with intervals, would say.
+\item \textbf{Do walls appear at other layers?} The sharpness of Section~\ref{sec:maps} was measured at one layer and at the input. Following it through the layers for the same triplets would connect our maps with those of \cite{janiak}.
+\item \textbf{What sets a prompt's threshold?} Partly how the probability that is not on ``I'' is divided among other first tokens, and how often the prompt's answers also begin with ``I''. About three quarters of the spread between prompts remains when the first of these is removed.
+\item \textbf{Other behaviours and other models.} The heads, thresholds and later flips exist for one model, which needs a judge that is reliable for the others, and everything is for refusal.
+\end{itemize}
+
+\section{The first literature check, claim by claim}
+\label{app:related}
+
+The check of Section~\ref{sec:related} was made by web search after the first group of measurements. It did not cover the results on thresholds, later flips, maps and other models, which came later; the search of December 2026 described in that section did.
+
+\begin{table}[ht]
+\centering
+\caption{The main claims against published work. ``Partly known'' means a published result covers the idea or one half of it, but not the measurement or the setting here.}
+\label{tab:related}
+\small
+\begin{tabular}{p{0.44\textwidth}p{0.20\textwidth}p{0.26\textwidth}}
+\toprule
+Claim & Status & Closest work \\
+\midrule
+Typical perturbations and real rewordings shrink with depth; only directions near the gradient grow (Sections~\ref{sec:damped}, \ref{sec:amplified}) & partly known & \cite{goodfellow,fawzi,janiak} \\[4pt]
+Perturbations over many tokens stay well inside the $\sqrt N$ bound (Appendix~\ref{app:amplified}) & apparently new as a measurement & none found \\[4pt]
+Linear response for real displacements of 20 to 30\% of the state (Section~\ref{sec:linear}) & partly known & \cite{kramar} \\[4pt]
+The linear range of the response, by direction and relative size (Appendix~\ref{sec:linrange}) & apparently new & \cite{janiak} \\[4pt]
+Flip rates by distance from the threshold; prompt-only predictors add nothing (Section~\ref{sec:flips}, Appendix~\ref{sec:test}) & partly known & \cite{salinas,hughes,anonto} \\[4pt]
+A few heads write the difference into the template positions (Section~\ref{sec:heads}) & partly known & \cite{arditi,bentov,zhou,leong} \\[4pt]
+The gradient is a shared direction that reads the refusal coordinate (Section~\ref{sec:gradmeaning}) & partly known & \cite{wollschlager,park} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \section{Where each result comes from}
 \label{app:provenance}
 
@@ -1042,6 +1171,7 @@ Flip test, own thresholds (\ref{sec:testown}) & WP17 & \code{17\_headline\_own\_
 Flips by first token (\ref{sec:later}, \ref{app:later}, \ref{app:firsttoken}) & planner & \code{04d\_flip\_divergence} & not recomputed independently \\
 Other models (\ref{sec:models}, \ref{app:models}) & WP18 & \code{18\_scale}, \code{18\_scale/qwen} & \code{18b\_review\_check}; the two fixed tests not recomputed \\
 Probe (\ref{app:later}) & WP19 & \code{19\_outcome\_probe} & read, not recomputed \\
+Nonlinear probe, later states (\ref{sec:later}, \ref{app:probe2}) & WP28 & \code{28\_generated\_states} & \code{28b\_review\_check}; the fits, the intervals and the fourth test not recomputed \\
 Forced continuations (\ref{sec:later}, \ref{app:later}) & WP20 & \code{20\_decision\_point} & \code{20b\_review\_check}; that a forced continuation is the greedy one not recomputed \\
 Maps (\ref{sec:maps}, \ref{app:maps}) & WP23 & \code{23\_refusal\_slices} & \code{23b\_review\_check}; the plane fits and the checks on the model not recomputed \\
 Scale of a rewording, shared readout (\ref{sec:damped}, \ref{sec:linear}, \ref{app:checks}) & planner & \code{06e\_spread\_and\_shared\_readout} & not recomputed independently \\

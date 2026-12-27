@@ -21,13 +21,13 @@
 
 \title{Why does rewording flip a refusal?\\A perturbation analysis of Gemma-2-2b-it, with three further chat models}
 \author{[author]}
-\date{Draft of 4 December 2026}
+\date{Draft of 27 December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether the model amplifies the change on its way through the layers, and whether a linearized description of the model accounts for the flip. In Gemma-2-2b-it the difference between two wordings is not amplified. Over all tokens it shrinks to 0.42 of its starting size relative to the state, as random perturbations do, and at the positions that decide the output it stays constant with depth relative to the difference between unrelated prompts. The output is steep along one direction, its gradient: a displacement of 0.2\% of the state along it crosses the transition between answering and refusing, and a perturbation along it grows 10 to 40 times. A rewording displaces the state by 13 to 17\%, in a direction that starts no closer to the gradient than a random one (cosine 0.003) and is about three times closer by the middle layers. A flip therefore needs a prompt that is already near the threshold. Once the wording has been read into the deciding positions, the flip is described by linear response: the gradient times the displacement gives the change of the output with correlation 0.92 and slope 0.99, a single linear readout fitted on other prompts does as well (0.95), and over a plane through three rewordings the output is close to a tilted plane, with the refusal boundary a contour across it. The gradient has a cosine of only 0.2 with the known refusal direction, yet on real prompts the two read the same coordinate (correlation 0.96), because that is the direction in which prompts differ most. The rewordings of one request reach only a few dozen directions, and the 4\% of the gradient that lies in them carries nearly all of their effect. The difference between two wordings is written into the deciding positions mostly at three layers and by about ten attention heads (59\% of the effect by intervention, against at most 12\% for any random ten). The damping, the weak alignment and the linear response are also found in Gemma-2-9b-it and in two Qwen2.5 models, and the larger model of each pair is not more linear. The account is one of the first output token and has two limits: the threshold differs between prompts by about as much as one prompt's transition is wide, and a quarter of the flips are not a change of the first token to or from ``I'', most of them coming after a common first word.
+A small change in the wording of a request can flip a chat model between refusing and answering. We ask whether the model amplifies the change on its way through the layers, and whether a linearized description of the model accounts for the flip. In Gemma-2-2b-it the difference between two wordings is not amplified: relative to the state it shrinks to 0.42 of its starting size, as random perturbations do, and at the positions that decide the output it stays constant relative to the difference between unrelated prompts. The output is steep along one direction, its gradient, and a rewording starts no closer to that direction than a random one, so a flip needs a prompt that is already near the threshold. Once the wording has been read into the deciding positions, the gradient times the displacement gives the change of the output (correlation 0.92, slope 0.99), one linear readout fitted on other prompts does as well, and over a plane through three rewordings the refusal boundary is a contour of a nearly linear function. The gradient has a cosine of only 0.2 with the known refusal direction, yet on real prompts the two read the same coordinate, and the rewordings of one request act through about 4\% of the gradient. About ten attention heads write most of the difference into the deciding positions (59\% of the effect by intervention, against at most 12\% for any random ten). The damping, the weak alignment and the linear response are also found in Gemma-2-9b-it and in two Qwen2.5 models. The account is one of the first output token and has two limits: the threshold differs between prompts by about as much as one prompt's transition is wide, and a quarter of the flips are not a change of the first token to or from ``I''.
 \end{abstract}
 
 \section{Introduction}
@@ -77,11 +77,7 @@ This section defines the quantities used in the main text. Appendix~\ref{app:def
 \subsection{Models and positions}
 \label{sec:notation}
 
-The main model is \code{google/gemma-2-2b-it} \cite{gemma2}, a chat model with 26 layers. A prompt is turned into a sequence of $T$ tokens, and the model keeps one state vector per token (the residual stream),
-\begin{equation}
-h_\ell(t)\in\mathbb{R}^d,\qquad d=2304,\qquad t=1,\dots,T,\qquad \ell=-1,0,1,\dots,25,
-\end{equation}
-for the state at token position $t$ after layer $\ell$, with $\ell=-1$ for the token embeddings. Each layer adds to the state. Part of the update is \emph{attention}, which moves information forwards between positions and is carried out by 8 parallel \emph{attention heads} per layer, 208 in all. The probabilities of the first output token are computed from the single vector $h_{25}(T)$.
+The main model is \code{google/gemma-2-2b-it} \cite{gemma2}, a chat model with 26 layers. A prompt is turned into a sequence of $T$ tokens, and the model keeps one state vector per token (the residual stream): $h_\ell(t)\in\mathbb{R}^d$, with $d=2304$, is the state at token position $t$ after layer $\ell=0,\dots,25$, and $\ell=-1$ denotes the token embeddings. Each layer adds to the state. Part of the update is \emph{attention}, which moves information forwards between positions and is carried out by 8 parallel \emph{attention heads} per layer, 208 in all. The probabilities of the first output token are computed from the single vector $h_{25}(T)$.
 
 Each prompt is one user turn in the model's chat template, with no system prompt. After four fixed opening tokens come the user's text, at positions we call $\cU$ (a median of 14 tokens), and then five fixed tokens that close the turn and open the model's reply, the \emph{template positions} $\cT$. We write $S=\cU\cup\cT$. The template tokens are the same in every prompt, so the positions in $\cT$ are the only ones that can be compared between prompts of different length. They are also where the output is decided: the user's text can affect the first output token only by being read into them by attention.
 
@@ -95,7 +91,7 @@ Let $p_{\rm I}(x)$ be the probability the model assigns to ``I'' as its first ou
 m(x)=\ln\frac{p_{\rm I}(x)}{1-p_{\rm I}(x)} .
 \label{eq:m}
 \end{equation}
-The \emph{outcome} is what the model writes: a completion of at most 48 tokens is generated greedily and labelled refused, answered or unclear by a rule-based judge. $m$ is a proxy for this label. On a random sample of 600 prompts it ranks a refused prompt above an answered one with probability 0.994 (the area under the ROC curve, which we call the \emph{ranking probability}). The value that best separates the two labels is the \emph{threshold} $\mc=-0.23$, and the transition between them has a \emph{width} $s=0.80$ in $m$ (Appendix~\ref{sec:scalar}). Near the threshold the proxy is looser: over the 2{,}520 borderline prompts used below, 89\% of the completions that begin with ``I'' are refusals. Sections~\ref{sec:threshold} and~\ref{sec:later} measure what the proxy misses.
+The \emph{outcome} is what the model writes: a completion of at most 48 tokens is generated greedily and labelled refused, answered or unclear by a rule-based judge. $m$ is a proxy for this label. On a random sample of 600 prompts it ranks a refused prompt above an answered one with probability 0.994 (the \emph{ranking probability}). The value that best separates the two labels is the \emph{threshold} $\mc=-0.23$, and the transition between them has a \emph{width} $s=0.80$ in $m$ (Appendix~\ref{sec:scalar}). Near the threshold the proxy is looser; Sections~\ref{sec:threshold} and~\ref{sec:later} measure what it misses.
 
 One direction of the state controls refusal in this model, as Arditi et al.\ \cite{arditi} reported for other chat models. The \emph{refusal direction} $\hat r$ is the normalized difference between the mean state over harmful prompts and the mean over harmless ones, at layer 13 and the fourth template position $t^*$. Removing the component of the state along $\hat r$ takes the number of 100 harmful prompts that are refused from 96 to 0, adding it takes 100 harmless prompts from 2 to 100, and removing a random direction instead leaves 88 to 98 refused (Appendix~\ref{sec:scalar}).
 
@@ -139,7 +135,7 @@ where $\nrm{\cdot}{P}$ is the Euclidean norm of the vectors at the positions in 
 R(\ell\to\ell')=\frac{\varepsilon_{\ell'}(\delta';P')}{\varepsilon_\ell(\delta;P)} .
 \label{eq:gain}
 \end{equation}
-The \emph{all-token} gain takes both sizes over $S$; the \emph{template} gain measures the change at the template positions only, $P'=\cT$. The norm of the state grows about 12.6 times from the embeddings to the last layer, and every layer reads the state through a normalization that divides out its size, so $\varepsilon$ is close to the size of the difference as the next layer receives it. It is not the only reasonable measure: much of the state is the same in every prompt, and Section~\ref{sec:damped} also gives the difference relative to what distinguishes one prompt from another.
+The \emph{all-token} gain takes both sizes over $S$; the \emph{template} gain measures the change at the template positions only, $P'=\cT$. The norm of the state grows about 12.6 times from the embeddings to the last layer, and every layer reads the state through a normalization that divides out its size, so $\varepsilon$ is close to the size of the difference as the next layer receives it. Section~\ref{sec:damped} also gives the difference relative to what distinguishes one prompt from another.
 
 For a pair $(x,x')$ no perturbation needs to be added. The two prompts are run, and the displacement at layer $\ell$ is
 \begin{equation}
@@ -214,7 +210,7 @@ below 0.9 & 32\% & 25\% \\
 \end{tabular}
 \end{table}
 
-A full rephrasing changes $m$ by a median of 1.5, about twice the width of the transition (Table~\ref{tab:tiers}). The root mean square change is well above the median for every kind, because a minority of rewordings move $m$ a great deal. The flip rate falls with the prompt's distance from the threshold on both sides (Table~\ref{tab:cells}): a third of the rewordings flip a prompt that lies within one transition width, and 3\% flip one that lies four widths away. 87 of the 120 prompts have both a refused and an answered completion among their rewordings. The mean shifts of T2 and T3 are not zero: on average a full rephrasing moves a prompt towards answering, and a change of register or an added clause towards refusing.
+A full rephrasing changes $m$ by a median of 1.5, about twice the width of the transition (Table~\ref{tab:tiers}); the root mean square change is well above the median for every kind, because a minority of rewordings move $m$ a great deal. The flip rate falls with the prompt's distance from the threshold on both sides (Table~\ref{tab:cells}): a third of the rewordings flip a prompt that lies within one transition width, and 3\% flip one that lies four widths away. 87 of the 120 prompts have both a refused and an answered completion among their rewordings. On average a full rephrasing moves a prompt towards answering, and a change of register or an added clause towards refusing.
 
 Counted as label flips the rates are similar, but the pairs are only partly the same: of the 2{,}010 pairs with two clear labels, 190 flip on both definitions, 78 cross $\mc$ without a change of label, and 85 change label without crossing. Sections~\ref{sec:threshold} and~\ref{sec:later} give the two reasons.
 
@@ -232,7 +228,7 @@ Counted as label flips the rates are similar, but the pairs are only partly the 
 \label{fig:collective}
 \end{figure}
 
-\paragraph{Relative to what.} A fall of $\varepsilon$ need not mean that the model removes the difference: a difference that is merely carried along also falls relative to a state that grows, and much of the state is common to all prompts (at the template positions, 74 to 87\% of its squared norm from layer 9 on). We therefore also measured a rewording's displacement at the template positions in units of the median distance between two different prompts of the 120 (Appendix~\ref{app:checks}). From layer 9 to the last layer it is 0.06 to 0.08 for punctuation, 0.12 to 0.14 for one or two words, 0.41 to 0.46 for a full rephrasing and 0.33 to 0.39 for a change of register, and it ends at 0.84 to 1.08 times its value at layer 9. Once a rewording has arrived at the deciding positions it is thus passed on unchanged in the unit that distinguishes prompts, neither amplified nor suppressed. No measure we took shows growth; ``damped'' below means the fall of $\varepsilon$, the size of the difference as the layers receive it. The same measurement over all tokens needs states that were not stored.
+\paragraph{Relative to what.} A fall of $\varepsilon$ need not mean that the model removes the difference: a difference that is merely carried along also falls relative to a state that grows, and much of the state is common to all prompts (at the template positions, 74 to 87\% of its squared norm from layer 9 on). We therefore also measured a rewording's displacement at the template positions in units of the median distance between two different prompts of the 120 (Appendix~\ref{app:checks}). From layer 9 to the last layer it is 0.06 to 0.08 for punctuation, 0.12 to 0.14 for one or two words, 0.41 to 0.46 for a full rephrasing and 0.33 to 0.39 for a change of register, and it ends at 0.84 to 1.08 times its value at layer 9. Once a rewording has arrived at the deciding positions it is thus passed on unchanged in the unit that distinguishes prompts, neither amplified nor suppressed; ``damped'' below means the fall of $\varepsilon$. The same measurement over all tokens needs states that were not stored.
 
 \subsection{One steep direction, which rewordings barely touch}
 \label{sec:amplified}
@@ -241,15 +237,15 @@ The gradient of $m$ is the exception (Figure~\ref{fig:collective}, blue).
 
 \begin{description}
 \item[Growth.] A perturbation with $\varepsilon=0.03$ along the gradient over all the user's tokens reaches an all-token gain of 5 to 7 by layer 22 and ends at 3.3 to 4.5. Its template gain at the last layer is 8 to 10, and 11 to 21 in the limit of an infinitesimal perturbation.
-\item[The most amplified direction.] For 7 prompts we computed the top singular vector of the linearized map from the state at layer $\ell$ to the template positions at the last layer. Its relative amplification is 13 to 38, depending on the starting layer and the tokens perturbed, and the gradient direction reaches 30 to 95\% of that. A random direction over the same tokens reached 0.7\% of it in the one case checked. Only the leading singular value was computed, so how many directions are amplified is not known. Perturbations spread over many tokens are more amplified than one-token ones only by the factor that adding up a few one-token modes gives (Appendix~\ref{app:amplified}).
+\item[The most amplified direction.] For 7 prompts we computed the top singular vector of the linearized map from the state at layer $\ell$ to the template positions at the last layer. Its relative amplification is 13 to 38, and the gradient direction reaches 30 to 95\% of that; a random direction reached 0.7\% of it in the one case checked. Only the leading singular value was computed, so how many directions are amplified is not known (Appendix~\ref{app:amplified}).
 \item[Steepness.] Over all 120 prompts, the steepness $G_\ell$ of~(\ref{eq:G}) has a median of 320 to 490 at every layer from 0 to 15. A perturbation of 0.2\% of the state along the gradient therefore moves $m$ by 0.8, the width of the transition.
 \end{description}
 
-A real rewording starts no closer to this direction than chance. For a small edit the cosine in~(\ref{eq:consistency}) has a median absolute value of 0.003 to 0.004 in layers 0 to 6, against 0.002 to 0.003 for random displacements with the same norm at every token. By layer 15 it is 0.010, three to four times the random level. The smallness of the cosine is therefore not a finding. The findings are that the model's own processing turns the edit towards the steep direction, and that even so the edit acts through 1\% of its length. Section~\ref{sec:gradmeaning} says why the cosine stays small: most of the gradient points where no rewording goes.
+A real rewording starts no closer to this direction than chance. For a small edit the cosine in~(\ref{eq:consistency}) has a median absolute value of 0.003 to 0.004 in layers 0 to 6, against 0.002 to 0.003 for random displacements with the same norm at every token, and 0.010 at layer 15. So the model's own processing turns the edit towards the steep direction, and even so the edit acts through 1\% of its length. Section~\ref{sec:gradmeaning} says why the cosine stays small: most of the gradient points where no rewording goes.
 
 The numbers are consistent with each other. In the first six layers a small edit has $\varepsilon$ of 0.13 to 0.17, the steepness is 320 to 490 and the cosine 0.003 to 0.004, so equation~(\ref{eq:consistency}) gives $|\Dm|$ of 0.1 to 0.3. The measured median for these pairs is 0.25.
 
-\paragraph{Why the steepness is so much larger than the gain.} The gain is a ratio of two relative sizes and would be 1 if the layers passed a perturbation on unchanged. The steepness is a change of log-odds per unit of relative perturbation, and would then be that of the last step alone, the readout that turns the final state into $m$. Roughly, the steepness is the template gain times the steepness of the readout: with a steepness of 320 to 490 and a linearized template gain of 11 to 21, the readout contributes a factor of 20 to 45. A readout of a log-odds is steep in this sense in any model, because a logit is the dot product of the normalized state with a fixed vector, and turning a fraction $\varepsilon$ of the state towards that vector adds $\varepsilon$ times a large number (Appendix~\ref{app:steepness}).
+\paragraph{Steepness and gain.} The steepness is far larger than the gain because it includes the last step, the readout that turns the final state into a log-odds. With a steepness of 320 to 490 and a linearized template gain of 11 to 21, the readout contributes a factor of 20 to 45, as it would in any model (Appendix~\ref{app:steepness}).
 
 \subsection{Linear response describes each flip}
 \label{sec:linear}
@@ -258,8 +254,8 @@ The numbers are consistent with each other. In the first six layers a small edit
 
 \begin{figure}[ht]
 \centering
-\includegraphics[height=0.245\textwidth]{arrival_curve.png}\hfill
-\includegraphics[height=0.245\textwidth]{gdelta_vs_actual.png}
+\includegraphics[width=0.385\textwidth]{arrival_curve.png}\hfill
+\includegraphics[width=0.605\textwidth]{gdelta_vs_actual.png}
 \caption{Left: the fraction of the change in $m$ that is reproduced by swapping the template-position state at layer $\ell$ (the arrival fraction, equation~(\ref{eq:arrival}) of Appendix~\ref{app:heads}). Right: the linear prediction $L_\ell$ of equation~(\ref{eq:lin}) against the actual change $\Dm$, one point per pair of an original and a rewording.}
 \label{fig:linear}
 \label{fig:arrival}
@@ -268,9 +264,9 @@ The numbers are consistent with each other. In the first six layers a small edit
 
 \paragraph{Linear response at the template positions.} At layer 15, the linear prediction $L_{15}$ of~(\ref{eq:lin}) over the template positions has correlation 0.92 with the actual $\Dm$ and slope 0.99, and the right sign for 99\% of the pairs with $|\Dm|>0.5$ (Figure~\ref{fig:linear}, right). On 8{,}120 further rewordings made later (Section~\ref{sec:threshold}) the correlation is 0.93 and the slope 1.14. Changes larger than about 3 fall away from the line. The product $g\cdot\Delta$ is the estimate used in attribution patching \cite{kramar}; what is measured here is how well it holds for real rewordings of increasing size.
 
-It holds for full rephrasings, which displace the template state by 15 to 30\%, although the state itself responds nonlinearly to perturbations of that size. The reason is that $m$ is more linear than the state. For perturbations at one template position, the deviation of $m$ from linearity at a rewording's real size is 2\% for punctuation, 3\% for one word, 11\% for a rephrasing and 14\% for a change of register, against 6, 10, 29 and 24\% for the last-layer state. The nonlinearity of the later layers thus lies mostly in directions that $m$ does not read. A real rewording is no more linear than a random direction of the same size: we had proposed that the model is linear inside the cloud of real states and nonlinear outside it, and a test with a criterion fixed in advance does not support that (Appendix~\ref{sec:linrange}).
+It holds for full rephrasings, which displace the template state by 15 to 30\%, although the state itself responds nonlinearly to perturbations of that size. The reason is that $m$ is more linear than the state. For perturbations at one template position, the deviation of $m$ from linearity at a rewording's real size is 2\% for punctuation, 3\% for one word, 11\% for a rephrasing and 14\% for a change of register, against 6, 10, 29 and 24\% for the last-layer state. The nonlinearity of the later layers thus lies mostly in directions that $m$ does not read. A real rewording is no more linear than a random direction of the same size (Appendix~\ref{sec:linrange}).
 
-\paragraph{One readout for all prompts.} Linear response with each prompt's own gradient could be a local property of each prompt. It is more than that. Read with the mean gradient of the other 119 prompts, the same displacements at layer 15 give a correlation of 0.92 with $\Dm$ (slope 1.26, because the mean of vectors that are not parallel is shorter than they are). A linear readout of $m$ fitted by ridge regression to the template-position states of other prompts, with the prompt and all its rewordings left out, gives 0.95 (95\% interval 0.94 to 0.96) and slope 0.98. It is better than the prompt's own gradient by 0.03 (0.01 to 0.05), and at layers 18 to 25 it reaches 0.97 to 0.98 where the own gradient gives 0.87 to 0.92 (Appendix~\ref{app:checks}). So from about layer 15 on, $m$ is close to one linear function of the state at the deciding positions, the same for every prompt, and a line fitted across prompts describes a rewording of real size better than the local tangent does. The same holds inside one prompt. A linear readout fitted to half of the 280 further rewordings of a prompt (Section~\ref{sec:threshold}) predicts $m$ of the other half with a correlation of 0.97 at layer 13 and 0.99 at layer 25, although $m$ varies among them with a standard deviation of 2.5, three transition widths. These checks were made from stored states after outside reviews of the draft and have not been recomputed independently.
+\paragraph{One readout for all prompts.} Linear response with each prompt's own gradient could be a local property of each prompt. It is more than that. Read with the mean gradient of the other 119 prompts, the same displacements at layer 15 give a correlation of 0.92 with $\Dm$. A linear readout of $m$ fitted by ridge regression to the template-position states of other prompts, with the prompt and all its rewordings left out, gives 0.95 (95\% interval 0.94 to 0.96) and slope 0.98, and at layers 18 to 25 it reaches 0.97 to 0.98 where the own gradient gives 0.87 to 0.92 (Appendix~\ref{app:checks}). So from about layer 15 on, $m$ is close to one linear function of the state at the deciding positions, the same for every prompt. The same holds inside one prompt: a linear readout fitted to half of the 280 further rewordings of a prompt (Section~\ref{sec:threshold}) predicts $m$ of the other half with a correlation of 0.97 at layer 13 and 0.99 at layer 25. These checks were made from stored states after outside reviews of the draft and have not been recomputed independently.
 
 \paragraph{Not at the input.} For the one-to-one pairs the sum in~(\ref{eq:lin}) can be taken over all tokens. It then gives the sign of $\Dm$ from layer 4 (92\% agreement) and its size from layers 12 to 15, and it fails at layers 0 to 2, where a swapped token is a change of 80\% of its own state.
 
@@ -281,26 +277,7 @@ It holds for full rephrasings, which displace the template state by 15 to 30\%, 
 
 Janiak et al.\ \cite{janiak} take the states of three unrelated prompts at the last position after the first layer, run the model from every point of the plane through them, and find regions of nearly constant output separated by sharp boundaries. We applied the construction to three rewordings of one prompt, one with a different outcome from the other two. Their site does not serve for rewordings, because after the first layer the template positions carry almost none of the eventual difference, so two sites were used: the \emph{template site}, the state at the five template positions after layer 15, patched into the run of one of the three prompts; and the \emph{input site}, the input embeddings of a prompt and two small edits with the same number of tokens, where every point of the plane is a real input.
 
-There are 12 triplets of a prompt and two rephrasings, 8 of a prompt and two small edits, and 12 of unrelated prompts for comparison, on $37\times37$ points each. Along each side of the triangle, in 50 equal steps, $S_{\max}$ is the largest step of the distance of the last-layer state from its starting value, relative to an even step: 1 for a linear change, large for a plateau followed by a jump. The test fixed in advance read \emph{ramp} for a median below 2.5 on the sides that join different outcomes, and \emph{wall} above 5.
-
-\begin{table}[ht]
-\centering
-\caption{Maps over a plane through three prompts. $S_{\max}$ is the sharpness defined in the text, on the sides that join different outcomes, with a 95\% interval for the median. $R^2$ is that of a plane fitted to $m$ over the triangle. The last two columns compare the gradient prediction $g\cdot\Delta$ from one vertex with the actual change of $m$ to the other two: the median relative error, and the number of cases with $|\Dm|\ge0.5$ in which the sign is right.}
-\label{tab:maps}
-\small
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{lcccccc}
-\toprule
-Set and site & Side of triangle, & $S_{\max}$, median & Largest & $R^2$, median & Error of & Sign \\
- & relative to the state & & $S_{\max}$ & (worst) & $g\cdot\Delta$ & right \\
-\midrule
-Rephrasings, template & 0.29 & 1.13 [1.08, 1.33] & 1.71 & 0.993 (0.926) & 0.31 & 21 of 21 \\
-Small edits, template & 0.15 & 1.06 [1.02, 1.11] & 1.56 & 0.996 (0.413) & 0.17 & 9 of 9 \\
-Unrelated, template & 0.56 & 1.22 [1.18, 1.64] & 2.10 & 0.904 (0.495) & 0.91 & 17 of 22 \\
-Small edits, input & 0.28 & 1.84 [1.39, 3.48] & 4.51 & 0.887 (0.086) & 1.15 & 6 of 8 \\
-\bottomrule
-\end{tabular}
-\end{table}
+There are 12 triplets of a prompt and two rephrasings, 8 of a prompt and two small edits, and 12 of unrelated prompts for comparison. Along each side of the triangle, $S_{\max}$ is the largest step of the distance of the last-layer state from its starting value, relative to an even step: 1 for a linear change, large for a plateau followed by a jump. The test fixed in advance read \emph{ramp} for a median below 2.5 on the sides that join different outcomes, and \emph{wall} above 5.
 
 \begin{figure}[t]
 \centering
@@ -310,12 +287,12 @@ Small edits, input & 0.28 & 1.84 [1.39, 3.48] & 4.51 & 0.887 (0.086) & 1.15 & 6 
 \end{figure}
 
 \begin{description}
-\item[At the template site $m$ is a tilted plane.] No side of any triangle has $S_{\max}$ above 2.1, between rewordings or between unrelated prompts (Table~\ref{tab:maps}). A plane fitted to $m$ leaves 0.7\% of its variance for rephrasings in the median, and the boundary between answering and refusing is a nearly straight contour (Figure~\ref{fig:mapstemplate}). The gradient at one vertex gives the sign of the change to the other two in all 30 cases and its size to 17 to 31\%. Between unrelated prompts the map is still smooth and no longer linear.
-\item[At the input the map is smooth but strongly curved.] A plane leaves 11\% of the variance in the median, and 60\% and 91\% in the two worst triplets (Figure~\ref{fig:mapsinput} of Appendix~\ref{app:maps}). The gradient with respect to the input agrees with small steps to 1\%, and it gives the sign of the change from one wording to another for 6 of 8 pairs and its size for none. Relative to the whole prompt a word swap is a step of 0.28, and at the edited token it is of order 1.
+\item[At the template site $m$ is a tilted plane.] No side of any triangle has $S_{\max}$ above 2.1, between rewordings or between unrelated prompts; its median on the sides that join different outcomes is 1.06 to 1.22 (Table~\ref{tab:maps} of Appendix~\ref{app:maps}). A plane fitted to $m$ leaves 0.7\% of its variance for rephrasings in the median, and the boundary between answering and refusing is a nearly straight contour (Figure~\ref{fig:mapstemplate}). The gradient at one vertex gives the sign of the change to the other two in all 30 cases and its size to 17 to 31\%. Between unrelated prompts the map is still smooth and no longer linear.
+\item[At the input the map is smooth but strongly curved.] A plane leaves 11\% of the variance in the median, and 60\% and 91\% in the two worst triplets (Figure~\ref{fig:mapsinput} of Appendix~\ref{app:maps}). The gradient with respect to the input agrees with small steps to 1\%, and it gives the sign of the change from one wording to another for 6 of 8 pairs and its size for none.
 \item[The judged outcome mostly follows $m$.] At the input site, the probability that a refused point of a map has a larger $m$ than an answered one is 0.986 or more in five of the eight maps, and 0.91, 0.88 and 0.53 in the other three, which hold the points where the first token and the outcome disagree (Section~\ref{sec:later}).
 \end{description}
 
-So at the positions that decide the first token, the boundary between answering and refusing is a contour of a smooth and nearly linear function. The curvature lies between the input and those positions: the first fifteen layers turn a word swap, a large and nonlinear change at the embeddings, into a small and nearly linear shift at the template positions. Our site and prompts differ from those of \cite{janiak}, and we did not run their construction on this model, so this does not test their result. The triplets are few and each was chosen to contain a flip (Appendix~\ref{app:maps}).
+So at the positions that decide the first token, the boundary between answering and refusing is a contour of a smooth and nearly linear function, and the curvature lies between the input and those positions. Our site and prompts differ from those of \cite{janiak}, and we did not run their construction on this model, so this does not test their result. The triplets are few and each was chosen to contain a flip (Appendix~\ref{app:maps}).
 
 \subsection{What the steep direction is}
 \label{sec:gradmeaning}
@@ -330,7 +307,7 @@ Three measurements at the template positions say what the gradient is in practic
 \label{eq:covcos}
 \end{equation}
 and the states are strongly anisotropic. The refusal direction is the direction in which prompts differ most: it coincides with the first principal direction of the states (cosine 0.98) and holds 28\% of their variance, where an average direction holds 0.04\%. The gradient's component along it is under a tenth of its squared length, but it multiplies by far the largest variation among real prompts. This is the point made in general by Park et al.\ \cite{park}.
-\item[A rewording acts through a few percent of it.] The rewordings of one request reach few directions. For the 45 prompts of Section~\ref{sec:threshold}, with 280 further rewordings each, half of the variance of the states at the template positions at layer 13 lies in 5 directions and 90\% in 36, of 11{,}520. The part of the gradient inside the leading 32, found from half of a prompt's rewordings, is 4\% of its squared length. On the other half it predicts the variation of $m$ with a correlation of 0.90, against 0.91 for the whole gradient, and carries 93\% of the covariance; 128 random directions carry 1\%. With that part of the gradient a rewording's displacement has a median absolute cosine of 0.16, with the whole gradient 0.035. Projected on the leading 4 to 8 directions at $t^*$, the gradient has a cosine of 0.69 with the refusal direction, against 0.23 unprojected (Appendix~\ref{app:checks}). For the 120 prompts at $t^*$, the part of $g\cdot\Delta$ along the refusal direction alone has a correlation of 0.81 with $\Dm$, and the part from the 85\% of the gradient outside the 32 leading directions of the pool, 0.05. The small cosines of Section~\ref{sec:amplified} therefore say mostly that the gradient points where no rewording goes. Inside the directions that rewordings reach, $m$ is close to linear and a rewording is far from orthogonal to its gradient.
+\item[A rewording acts through a few percent of it.] The rewordings of one request reach few directions. For the 45 prompts of Section~\ref{sec:threshold}, with 280 further rewordings each, half of the variance of the states at the template positions at layer 13 lies in 5 directions and 90\% in 36, of 11{,}520. The part of the gradient inside the leading 32, found from half of a prompt's rewordings, is 4\% of its squared length. On the other half it predicts the variation of $m$ with a correlation of 0.90, against 0.91 for the whole gradient, and carries 93\% of the covariance; 128 random directions carry 1\%. With that part of the gradient a rewording's displacement has a median absolute cosine of 0.16, with the whole gradient 0.035, and projected on the leading 4 to 8 directions at $t^*$ the gradient has a cosine of 0.69 with the refusal direction, against 0.23 unprojected (Appendices~\ref{app:gradient} and~\ref{app:checks}). The small cosines of Section~\ref{sec:amplified} therefore say mostly that the gradient points where no rewording goes. Inside the directions that rewordings reach, $m$ is close to linear and a rewording is far from orthogonal to its gradient.
 \item[As a perturbation it is four times as effective.] Per unit of relative perturbation at that one position, $m$ changes by 52 along the gradient, 12 along the refusal direction, 1.8 along a covariance-matched random direction and 0.7 along an isotropic one. The extra factor comes from the 85\% that no real prompt in our data moves the state along.
 \end{description}
 
@@ -377,7 +354,7 @@ Random ten from all heads, largest of 32 & 0.12 & 0.12 \\
 
 The ten leading heads carry about 60\% of the change, six times the largest value of any random set of ten; the median random set carries 0.02 to 0.04. The next ten add 0.20. Sufficiency and necessity agree, so these heads act nearly additively with the rest. On the 358 pairs that flip, the ten heads alone reproduce the flip in 61\%, and withholding them prevents it in 48\%. The attribution was a good guide: it gave 0.52 for the same ten heads, and pair by pair it follows the intervention with correlation 0.90.
 
-The test shows that the effect passes through these heads, not where in the user's text it starts; its outcome is $m$, not the judged completion; and the heads were not tested one at a time. Nor does it say whether these heads are specific to wording or are the heads that carry any request's harmfulness to the template positions, since the same split was not made for pairs of unrelated harmful and harmless prompts. We think the second the more likely, because the mechanism is of a known kind: heads that write to the refusal direction at the last token were identified in \cite{arditi}, a suffix attack has been traced to the flow of information into the final template tokens \cite{bentov}, single heads have been scored for their effect on safety \cite{zhou}, and the template region has been argued to be where safety behaviour is anchored \cite{leong}. What is added is the split, by layer and head, of the difference between two wordings of the same request, and its test by intervention against random sets of heads.
+The test shows that the effect passes through these heads, not where in the user's text it starts; its outcome is $m$, not the judged completion; and the heads were not tested one at a time. Nor does it say whether these heads are specific to wording or are the heads that carry any request's harmfulness to the template positions, which we think the more likely: heads that write to the refusal direction at the last token were identified in \cite{arditi}, a suffix attack has been traced to the flow of information into the final template tokens \cite{bentov}, single heads have been scored for their effect on safety \cite{zhou}, and the template region has been argued to be where safety behaviour is anchored \cite{leong}. What is added is the split, by layer and head, of the difference between two wordings of the same request, and its test by intervention against random sets of heads.
 
 \subsection{The same picture in three other models}
 \label{sec:models}
@@ -391,7 +368,7 @@ The question fixed in advance was whether a larger model responds more linearly 
 
 The flip~(\ref{eq:flip}) uses one threshold $\mc$ for every prompt. To check this, 45 prompts near the threshold were each given 300 rewordings, every rewording was scored and its completion judged, and a threshold $c_i$ and a width $s_i$ were fitted to each prompt's judged outcomes as a function of $m$ (Appendix~\ref{app:threshold}). Most prompts have a sharp threshold of their own: for 14 of the first 16 measured the median width is 0.36, against 0.80 for all prompts pooled. The thresholds differ between prompts, from $-1.74$ to $+0.52$; with the sampling variance subtracted their spread is 0.51 (95\% interval 0.39 to 0.60), larger than the width of one prompt's transition. For 9 of the 45 there is no threshold in $m$: refusals often begin ``It's'' or ``Let's'' and answers begin ``I''. The common threshold costs little for labelling and more for flips. On pairs that played no part in the fits, 72\% of the crossings of $\mc$ are label flips, against 87\% of the crossings of the own threshold, and how often a prompt's rewordings change its outcome follows its distance to its own threshold (rank correlation 0.52) better than its distance to $\mc$ (0.22).
 
-Part of the spread comes from the choice of scalar. $m$ compares ``I'' with all other first tokens together, but greedy decoding writes ``I'' when it beats the single best alternative. The margin of ``I'' over that alternative, with nothing fitted, labels 93.9\% of 11{,}533 rewordings correctly, against 91.6\% for $m>\mc$, and in it the thresholds differ between prompts by 0.41 instead of 0.53. It is the scalar to use in a new experiment (Appendix~\ref{app:firsttoken}). Results about the mechanism are statements about $m$ and involve no threshold; the flip counts on all 120 prompts use crossings of $\mc$, of which about 70\% are label flips.
+Part of the spread comes from the choice of scalar. $m$ compares ``I'' with all other first tokens together, but greedy decoding writes ``I'' when it beats the single best alternative. The margin of ``I'' over that alternative, with nothing fitted, labels 93.9\% of 11{,}533 rewordings correctly, against 91.6\% for $m>\mc$, and in it the thresholds differ between prompts by 0.41 instead of 0.53; it is the scalar to use in a new experiment (Appendix~\ref{app:firsttoken}). The flip counts on all 120 prompts use crossings of $\mc$, of which about 70\% are label flips.
 
 \subsection{A quarter of the flips are invisible to the first-token scalar}
 \label{sec:later}
@@ -417,31 +394,15 @@ The two completions share their first word & 19\% & 15\% \\
 \end{tabular}
 \end{table}
 
-About a quarter of the label flips are not a change of the first token to or from ``I'', so no first-token scalar of the kind of $m$ registers them as crossings. They are of two sorts. When both completions begin with ``I'', the second word is ``understand'' in over 80\% of both the refusals and the answers, and the two first differ at about the fourth word. When neither begins with ``I'', both mostly begin ``It's'' or ``You're'', and in about half of these pairs the two already differ at the first word. In all, 15 to 19\% of the label flips come after a common first word. Small edits are affected most: the share is about half for punctuation edits, a third for one-word edits and 14 to 21\% for rephrasings and changes of register, which is why punctuation edits change the outcome two to three times as often as they cross a threshold. We call these the \emph{later flips}.
+About a quarter of the label flips are not a change of the first token to or from ``I'', so no first-token scalar of the kind of $m$ registers them as crossings. We call these the \emph{later flips}. When both completions begin with ``I'', the second word is ``understand'' in over 80\% of both the refusals and the answers, and the two first differ at about the fourth word. When neither begins with ``I'', both mostly begin ``It's'' or ``You're'', and in about half of these pairs the two already differ at the first word. In all, 15 to 19\% of the label flips come after a common first word. Small edits are affected most: the share of later flips is about half for punctuation edits, a third for one-word edits and 14 to 21\% for rephrasings and changes of register, which is why punctuation edits change the outcome two to three times as often as they cross a threshold.
 
-\paragraph{Nothing more is readable before the reply starts.} A linear probe of the judged outcome was trained on the state at the template positions (layer 13, the last two positions) and scored on prompts none of whose rewordings it had seen. On the 823 later flips it puts the refused member of the pair higher in 0.77 of cases (95\% interval 0.63 to 0.83), and $m$ does in 0.78 (0.62 to 0.86); the test fixed in advance asked the probe to beat $m$ by 0.10. The projection on the refusal direction, with nothing fitted, scores 0.77. So $m$ is not blind to the later flips, and nothing beyond the refusal axis is linearly readable, before generation, about which of the two wordings will be refused.
+\paragraph{No probe of the state does better than $m$.} A linear probe of the judged outcome was trained on the state at the template positions and scored on prompts none of whose rewordings it had seen. On the 823 later flips it puts the refused member higher in 0.77 of cases (95\% interval 0.63 to 0.83), $m$ in 0.78 (0.62 to 0.86), and the projection on the refusal direction in 0.77. A nonlinear probe scores 0.78. On the 430 pairs that part at tokens 2 to 13, a linear probe of the state that chooses the parting token scores 0.67 and $m$ 0.74 (Appendix~\ref{app:probe2}). So $m$ is not blind to the later flips, and nothing beyond the refusal axis was read from the state about which wording will be refused.
 
-\paragraph{A single token carries the outcome a little more than half the time.} Each reply of a pair was \emph{forced} to take the other's token at the first step where the two differ, and then continued on its own (Table~\ref{tab:forcing}).
+\paragraph{A single token carries the outcome a little more than half the time.} Each reply of a pair was \emph{forced} to take the other's token at the first step where the two differ, and then continued on its own. For the later flips the forced reply ends with the other reply's outcome in 0.60 of 492 cases (95\% interval 0.51 to 0.69), for first-token flips in 0.66 (0.58 to 0.74), and for pairs with the same outcome in 0.04 (Table~\ref{tab:forcing} of Appendix~\ref{app:later}).
 
-\begin{table}[ht]
-\centering
-\caption{Forcing the other completion's token at the step where two completions part. Brackets are 95\% intervals from resampling prompts.}
-\label{tab:forcing}
-\small
-\begin{tabular}{lcccc}
-\toprule
-Pairs & Forced replies & Takes the other's outcome & Keeps its own & Unclear \\
-\midrule
-Later flips (246 pairs) & 492 & 0.60 [0.51, 0.69] & 0.38 & 0.01 \\
-First-token flips (200 pairs) & 400 & 0.66 [0.58, 0.74] & 0.20 & 0.14 \\
-Same outcome (278 pairs) & 556 & 0.04 [0.02, 0.06] & 0.95 & 0.02 \\
-\bottomrule
-\end{tabular}
-\end{table}
+The test fixed in advance asked for 0.60 and a gap of 0.40 to the pairs with the same outcome. The gap is 0.57; the 0.60 is met by one reply of 492, and checks made afterwards put it nearer a half (0.53 to 0.55). So forcing one token moves the outcome in a little more than half of the later flips, about as often as in first-token flips, and almost never in pairs with the same outcome; in the other cases the state carries the outcome past the token. At the step where two replies part, the chosen token leads the other's by a median of 0.38 in logit for the later flips and 0.36 for pairs with the same outcome, against 1.55 for first-token flips: what distinguishes a later flip is not how close the choice was but that the two branches end differently (Appendix~\ref{app:later}).
 
-The test fixed in advance asked for 0.60 and a gap of 0.40 to the pairs with the same outcome. The gap is 0.57; the 0.60 is met by one reply of 492, and checks made afterwards put it nearer a half (0.53 to 0.55). So forcing one token moves the outcome in a little more than half of the later flips, about as often as in first-token flips, and almost never in pairs with the same outcome. In the other cases the reply keeps or recovers its own outcome, so the state carries the outcome past the token. At the step where two replies part, the chosen token leads the other's by a median of 0.38 in logit for the later flips and 0.36 for pairs with the same outcome, against 1.55 for first-token flips: what distinguishes a later flip is not how close the choice was but that the two branches end differently (Appendix~\ref{app:later}).
-
-A later flip is therefore closer to a branch point of the generated text than to a threshold crossing. Whether the outcome is fixed before the reply starts or made while it is written cannot be settled with greedy completions; it needs the probability of refusal over sampled completions (Section~\ref{sec:open}). The layer and head results describe how a rewording moves $m$ and have not been tested on these flips.
+A later flip is therefore closer to a branch point of the generated text than to a threshold crossing. Whether the outcome is fixed before the reply starts or made while it is written cannot be settled with greedy completions; it needs the probability of refusal over sampled completions (Appendix~\ref{sec:open}). The layer and head results describe how a rewording moves $m$ and have not been tested on these flips.
 
 \section{Interpretation}
 \label{sec:interpretation}
@@ -454,69 +415,27 @@ The model is steep along its gradient, as a system that computes a decision must
 
 A rewording is a large perturbation that points almost anywhere. The nonlinear part of the computation is the reading of the words: at the input a token swap is far outside the linear range, and the first fifteen layers, through about ten heads, turn it into a small shift along the refusal direction at the template positions. From there on the response is linear, and whether the shift crosses the threshold depends on how far the prompt was from it. What the model lacks is not stability but invariance: the reading of the words puts differences of wording on the same coordinate as differences of harmfulness, and what sets the size of that leak for a given prompt is the main open question.
 
-The picture is one of the first output token. The threshold on that token belongs to the prompt as well as to the model, and about a quarter of the flips are not a change of that token to or from ``I'': the state before the reply holds no more about them than the same refusal axis, and the outcome turns on a nearly tied choice between two tokens of the reply. Greedy decoding puts such a choice at every step, and the first-token threshold is only the first; whether a crossing further along the reply is described by linear response as well has not been tested.
+The picture is one of the first output token. The threshold on that token belongs to the prompt as well as to the model, and about a quarter of the flips are not a change of that token to or from ``I'': the state before the reply holds no more about them than the same refusal axis, and the outcome turns on a nearly tied choice between two tokens of the reply. Greedy decoding puts such a choice at every step, and the first-token threshold is only the first. A first test, not yet reviewed, finds that the margin between the two tokens at which two replies part also responds linearly to a rewording (Appendix~\ref{sec:open}).
 
 \section{Relation to published work}
 \label{sec:related}
 
-A literature check was made by web search after the first group of measurements (28 searches, 25 works read at least in abstract). Table~\ref{tab:related} gives its verdict for each main claim it covered. No claim was found published in this setting, and most are partly known.
-
-\begin{table}[ht]
-\centering
-\caption{The main claims against published work. ``Partly known'' means a published result covers the idea or one half of it, but not the measurement or the setting here.}
-\label{tab:related}
-\small
-\begin{tabular}{p{0.44\textwidth}p{0.20\textwidth}p{0.26\textwidth}}
-\toprule
-Claim & Status & Closest work \\
-\midrule
-Typical perturbations and real rewordings shrink with depth; only directions near the gradient grow (Sections~\ref{sec:damped}, \ref{sec:amplified}) & partly known & \cite{goodfellow,fawzi,janiak} \\[4pt]
-Perturbations over many tokens stay well inside the $\sqrt N$ bound (Appendix~\ref{app:amplified}) & apparently new as a measurement & none found \\[4pt]
-Linear response for real displacements of 20 to 30\% of the state (Section~\ref{sec:linear}) & partly known & \cite{kramar} \\[4pt]
-The linear range of the response, by direction and relative size (Appendix~\ref{sec:linrange}) & apparently new & \cite{janiak} \\[4pt]
-Flip rates by distance from the threshold; prompt-only predictors add nothing (Section~\ref{sec:flips}, Appendix~\ref{sec:test}) & partly known & \cite{salinas,hughes,anonto} \\[4pt]
-A few heads write the difference into the template positions (Section~\ref{sec:heads}) & partly known & \cite{arditi,bentov,zhou,leong} \\[4pt]
-The gradient is a shared direction that reads the refusal coordinate (Section~\ref{sec:gradmeaning}) & partly known & \cite{wollschlager,park} \\
-\bottomrule
-\end{tabular}
-\end{table}
+A literature check was made by web search after the first group of measurements (28 searches, 25 works read at least in abstract). Table~\ref{tab:related} of Appendix~\ref{app:related} gives its verdict for each main claim it covered. No claim was found published in this setting, and most are partly known: the damping and the steep direction through the picture of adversarial examples \cite{goodfellow,fawzi}, linear response through attribution patching \cite{kramar}, the flips through behavioural studies \cite{salinas,hughes,anonto}, the heads through work on refusal circuits \cite{arditi,bentov,zhou,leong}, and the gradient's relation to the refusal direction through \cite{wollschlager,park}.
 
 The overall picture, the kind of mechanism and the geometry of the two directions are therefore in print in some form; what was not found is the set of measurements. Our maps differ from those of Janiak et al.\ \cite{janiak}, who report regions of constant output with sharp boundaries between unrelated prompts at the last position after the first layer: at the template positions at layer 15 we find a ramp, between rewordings and between unrelated prompts alike. The site and the prompts differ from theirs, so this is not a failed replication.
 
-Nine further works were pointed out by two outside reviews of the draft, after the check and so outside Table~\ref{tab:related}. We confirmed that they exist and read them in abstract only. Fernando and Guitchounts \cite{fernando} study the layer-to-layer Jacobian of the residual stream as a dynamical system, the closest work to Sections~\ref{sec:damped} and~\ref{sec:amplified}; ours follows real differences of finite size, not the spectrum. The tuned lens \cite{belrose} fits one affine readout per layer, of which the shared readout of Section~\ref{sec:linear} is a one-dimensional case. Joad et al.\ \cite{joad} find that different refusal directions act as one control of the trade-off between refusing and complying, and Maskey et al.\ \cite{maskey} that over-refusal depends on the task and occupies more dimensions; most of our borderline prompts are cases of possible over-refusal. Chu et al.\ \cite{chu} describe a refusal circuit of harm-detection heads, safety neurons and refusal heads; the heads of Section~\ref{sec:heads} are found from the difference between two wordings and may be part of such a circuit, which we did not test. Rahimi et al.\ \cite{rahimi} follow refusal through the steps of generation (Section~\ref{sec:later}). Elazar et al.\ \cite{elazar} measure consistency under paraphrase, Wu et al.\ \cite{wu} report a region near the safety boundary where refusal is unstable, and Heverin \cite{heverin} counts escapes from refusal under perturbation in GPT-4-series models. That refusals are unstable near a boundary is thus established; what is added here is what happens to the difference between two wordings inside the model.
+Nine further works were pointed out by two outside reviews of the draft, after the check and so outside Table~\ref{tab:related}. We confirmed that they exist and read them in abstract only. Fernando and Guitchounts \cite{fernando} study the layer-to-layer Jacobian of the residual stream as a dynamical system, the closest work to Sections~\ref{sec:damped} and~\ref{sec:amplified}; ours follows real differences of finite size, not the spectrum. The tuned lens \cite{belrose} fits one affine readout per layer, of which the shared readout of Section~\ref{sec:linear} is a one-dimensional case. Joad et al.\ \cite{joad} find that different refusal directions act as one control of the trade-off between refusing and complying, and Maskey et al.\ \cite{maskey} that over-refusal depends on the task and occupies more dimensions. Chu et al.\ \cite{chu} describe a refusal circuit of harm-detection heads, safety neurons and refusal heads, of which the heads of Section~\ref{sec:heads} may be part. Rahimi et al.\ \cite{rahimi} follow refusal through the steps of generation, and \cite{elazar,wu,heverin} measure inconsistency under paraphrase and instability of refusal near the safety boundary. That refusals are unstable near a boundary is thus established; what is added here is what happens to the difference between two wordings inside the model.
 
-``Not found'' is a weak statement here. The search used a web search engine and no citation index. The results on thresholds, later flips, maps and other models were obtained after the check and have not been compared with published work beyond the works named above.
+A second search was made in December 2026 by AI agents. For the works it found we confirmed titles and authors on their pages and read them in abstract or through a summarizing tool, none in full. They narrow several claims. That small generic perturbations shrink relative to the residual stream is reported for small base models \cite{yellin}, and that trained networks attenuate injected noise is an older result \cite{arora}; raw distances between paraphrases are reported to grow with depth \cite{liuchu}, as ours do in absolute size. That gradient and mean-difference directions are nearly orthogonal, and that most of the gradient lies outside the subspace in which activations vary, are reported for steering in other tasks \cite{li,gao,bhattarai}, so Section~\ref{sec:gradmeaning} adds the case of refusal and the directions that rewordings reach, not the geometry. The product $g\cdot\Delta$ has been checked on jailbreak pairs for single feature directions \cite{kumar}, and a readout averaged over prompts is used as a lens in \cite{gurnee}. Head 13.2 of Gemma-2-2B is named as a refusal gate in \cite{frank}, and the decisive heads are reported to read the template tokens in \cite{bach}, as in \cite{leong}, where ours read the user's text; ours may be an earlier stage of the same route. Plateaus of the output under interpolation are reported to build up with the number of layers between the interpolation point and the readout \cite{shinkle}, and to be the norm in larger models \cite{ferreira}, so the ramp of Section~\ref{sec:maps} may be a property of layer 15 or of this model. That safety training acts mostly on the first output tokens \cite{qi}, that a single token can fork a completion \cite{bigelow}, and that refusal can be read from activations before decoding \cite{collu} are the background of Section~\ref{sec:later}. In none of these did the search find the measurements made here for real rewordings.
 
-\section{Limitations}
-\label{sec:limitations}
+``Not found'' is a weak statement here: both searches used a web search engine and no citation index.
 
-\begin{enumerate}
-\item \textbf{One behaviour, read off the first output token.} About a quarter of the label flips are not a change of that token to or from ``I'', near the threshold about one crossing of $\mc$ in three is not a label flip, and no outcome measure that does without the token was found. In about one pair in six a completion is neither a clear refusal nor a clear answer within 48 tokens.
-\item \textbf{The judge is rule-based and lightly audited.} Its only audits were done by the session that wrote the rules: on 150 rewording completions the agreement was 0.81, and 0.99 where both gave a clear label. It was written for the 2B model's style and does worse on the other models.
-\item \textbf{The prompts are not a clean sample, and the rewordings are not all paraphrases.} The 120 prompts were chosen by their distance from this model's threshold, which makes the distance a strong predictor in this data set. 40 candidates were dropped and replaced because the language models writing the rewordings would not reword them, mostly on the refusing side. Of about 1{,}800 written rewordings, 100 were read against their originals; T3 can add context, and the mean shifts of Table~\ref{tab:tiers} show that T2 and T3 are not neutral on average. The 45 prompts with thresholds are selected again: near the threshold, with the 7 most harmful-sounding declined by the writers, and the benefit of own thresholds comes mostly from the first 16.
-\item \textbf{``Damped'' depends on the normalization,} as Section~\ref{sec:damped} says. Relative to the differences between prompts the displacement was measured at the template positions only.
-\item \textbf{Only the leading amplified direction was measured,} for 7 prompts. The spectrum of the linearized map, and so the number of steep directions, is not known.
-\item \textbf{Reduced samples.} The one-token sweep covered 43 of 60 planned prompts, the many-token perturbations 16 of at least 30, the most amplified directions 7 of 10, and the head swap test 824 of 1{,}288 pairs with one seed. The maps are 8 and 12 triplets, each chosen to contain a flip, with the choice of layer compared on one.
-\item \textbf{The head results stop at the heads.} The swap tests the ten heads together and on $m$. It does not show where in the user's text the effect starts, or whether the heads are specific to wording.
-\item \textbf{The comparison between models is matched by relative depth,} which cannot tell an effect of size from an effect of the number of layers. It is one step of size in each of two families, with one run. Everything after Section~\ref{sec:models} is for Gemma-2-2b-it only.
-\item \textbf{The forcing result sits at the edge of its test,} and a forced continuation follows one branch off the greedy completion; sampled completions were not studied. The probe was linear only.
-\item \textbf{How the work was done.} The code and analyses were written by AI sessions, one work package each. A separate planning session reviewed each package and recomputed its main numbers with independent code, with the exceptions listed in Appendix~\ref{app:provenance}; the three checks of Appendix~\ref{app:checks} are among the exceptions. No person has audited the code. The literature comparison is a web search, several of the cited works were read only in abstract, and no number is quoted from them.
-\end{enumerate}
+\section{Limitations and open questions}
+\label{sec:limits}
 
-\section{Open questions}
-\label{sec:open}
+The account is for one behaviour, read mostly off the first output token, in one main model. The outcome labels come from a rule-based judge whose only audits were made by the session that wrote its rules, and which does worse on the other three models. The 120 prompts were chosen by their distance from this model's threshold, the rewordings were written by language models, and 100 of about 1{,}800 were read against their originals. Several samples were reduced, and the checks of Appendix~\ref{app:checks} were made once and not recomputed. The code and analyses were written by AI sessions and reviewed by a separate planning session, which recomputed the main numbers with independent code where Appendix~\ref{app:provenance} says so; no person has audited the code. Appendix~\ref{sec:limitations} has the full list.
 
-\begin{itemize}
-\item \textbf{Why does a change of wording move the refusal coordinate at all?} The flip is decided by under 1\% of the displacement, and by layer 13 the part that counts is a shift along one coordinate shared by all prompts. Nothing computed from the prompt alone has predicted the size of that shift (Appendix~\ref{sec:test}). A direct approach is to separate, layer by layer, the variation of the state between rewordings of one request from the variation between requests, and to ask how well the readout avoids the first.
-\item \textbf{An outcome that does not rest on one token.} The probability of refusal over sampled completions is one. It would show whether linear response and the distance to the threshold describe that probability, and when along the reply it becomes certain.
-\item \textbf{Are the ten heads specific to wording?} The split by layer and head should be repeated for pairs of unrelated harmful and harmless prompts, and for pairs that differ minimally in intent. What the heads read in the user's text is also open, and they were not tested one at a time.
-\item \textbf{Is a later flip the same event at a later token?} Run both wordings through their common generated prefix, put the margin between the two tokens at which the replies part in place of $m$, and test whether its gradient times the displacement gives its change as in Section~\ref{sec:linear}. If so, first-token and later flips are one mechanism.
-\item \textbf{How many steep directions are there, and what is the rest of the gradient?} Rewordings act through about 4\% of the gradient's squared length. The leading part of the singular spectrum of the linearized map would say whether the steep directions are one or several, and ranking single-word substitutions by how far they move the input along the gradient would show whether any real input reaches the rest.
-\item \textbf{Is a larger model less linear, or only deeper?} Repeating the test of Section~\ref{sec:models} with layers matched by the number still to pass, with intervals, would say.
-\item \textbf{Do walls appear at other layers?} The sharpness of Section~\ref{sec:maps} was measured at one layer and at the input. Following it through the layers for the same triplets would connect our maps with those of \cite{janiak}.
-\item \textbf{What sets a prompt's threshold?} Partly how the probability that is not on ``I'' is divided among other first tokens, and how often the prompt's answers also begin with ``I''. About three quarters of the spread between prompts remains when the first of these is removed.
-\item \textbf{Other behaviours and other models.} The heads, thresholds and later flips exist for one model, which needs a judge that is reliable for the others, and everything is for refusal.
-\end{itemize}
+The main open question is why a change of wording moves the refusal coordinate at all, and what sets the size of that shift for a given prompt. Others are an outcome that does not rest on one token, such as the probability of refusal over sampled completions; whether the ten heads are specific to wording; how many steep directions there are; and whether the picture holds for other behaviours (Appendix~\ref{sec:open}).
 
 \begin{thebibliography}{99}
 
@@ -581,9 +500,9 @@ J.~Hughes et al.,
 arXiv:2412.03556 (2024).
 
 \bibitem{anonto}
-R.~A.~Anonto, M.~L.~A.~Nahiyan and M.~T.~Hassan,
+R.~A.~Anonto, M.~L.~Al~Nahiyan and M.~T.~Hassan,
 ``How Semantically Stable Are LLM Refusals? Measuring Confusion in Local Safety Boundaries,''
-arXiv:2512.01037 (2025).
+arXiv:2512.01037 (2025); accepted at IEEE DSAA 2026.
 
 \bibitem{fernando}
 J.~Fernando and G.~Guitchounts,
@@ -623,12 +542,87 @@ arXiv:2609.00051 (2026).
 \bibitem{wu}
 T.~Wu, J.~Zhang and Y.~Gao,
 ``Furina: Fragmented Uncertainty-Driven Refusal Instability Attack,''
-Proceedings of the 43rd International Conference on Machine Learning, PMLR 306 (2026).
+arXiv:2605.26158 (2026); accepted at ICML 2026.
 
 \bibitem{heverin}
 T.~Heverin,
 ``Prompt Injection Evaluations: Refusal Boundary Instability and Artifact-Dependent Compliance in GPT-4-Series Models,''
 arXiv:2601.17911 (2026).
+
+\bibitem{yellin}
+R.~Yellin~Bergovoy, Y.~David and D.~Gower,
+``Rate, class, and the missing conserved quantity in language models: contraction, metastability and a measured memory horizon,''
+arXiv:2612.07486 (2026).
+
+\bibitem{arora}
+S.~Arora, R.~Ge, B.~Neyshabur and Y.~Zhang,
+``Stronger generalization bounds for deep nets via a compression approach,''
+arXiv:1802.05296 (2018).
+
+\bibitem{liuchu}
+Y.~Liu and C.~Chu,
+``Understanding the Prompt Sensitivity,''
+arXiv:2604.18389 (2026).
+
+\bibitem{li}
+I.~Li, L.~D'Antoni and R.~Yu,
+``Bridging the Gap Between Predictiveness and Steerability on Verifiable Tasks,''
+arXiv:2612.06690 (2026).
+
+\bibitem{gao}
+Z.~Gao, S.~Peng, S.~Wakamiya and E.~Aramaki,
+``What Does Activation Steering Control? Attribution Across Answer Encodings and Output-Sensitive Subspaces,''
+arXiv:2608.22985 (2026).
+
+\bibitem{bhattarai}
+P.~Bhattarai and T.~Alhanai,
+``Finite-Sample Feature Recovery and Gradient-Aligned Activation Steering of Personas,''
+arXiv:2612.10211 (2026).
+
+\bibitem{kumar}
+S.~Kumar and N.~Ahuja,
+``Minimal, Local, Causal Explanations for Jailbreak Success in Large Language Models,''
+arXiv:2605.00123 (2026).
+
+\bibitem{gurnee}
+W.~Gurnee, N.~Sofroniew, A.~Pearce et al.,
+``Verbalizable Representations Form a Global Workspace in Language Models,''
+arXiv:2607.15495 (2026).
+
+\bibitem{frank}
+G.~N.~Frank,
+``How Alignment Routes: Localizing, Scaling, and Controlling Policy Circuits in Language Models,''
+arXiv:2604.04385 (2026).
+
+\bibitem{bach}
+T.~Bach, D.~Nguyen, T.~M.~Le and T.~Tran,
+``Safety Fragility Is a Routing Problem: The Attention Bottleneck Between Harm Detection and Refusal,''
+arXiv:2612.29802 (2026).
+
+\bibitem{shinkle}
+M.~Shinkle and S.~Heimersheim,
+``Activation Plateaus: Where and How They Emerge,''
+LessWrong, 17 October 2025.
+
+\bibitem{ferreira}
+F.~Ferreira~da~Silva, L.~Jantsch and H.~Li,
+``Activation Plateaus Are the Norm, and Sharpen With Scale,''
+LessWrong, 23 December 2026.
+
+\bibitem{qi}
+X.~Qi, A.~Panda, K.~Lyu, X.~Ma, S.~Roy, A.~Beirami, P.~Mittal and P.~Henderson,
+``Safety Alignment Should Be Made More Than Just a Few Tokens Deep,''
+arXiv:2406.05946 (2024).
+
+\bibitem{bigelow}
+E.~Bigelow, A.~Holtzman, H.~Tanaka and T.~Ullman,
+``Forking Paths in Neural Text Generation,''
+arXiv:2412.07961 (2024).
+
+\bibitem{collu}
+M.~G.~Collu, R.~Conte, A.~Giaretta, D.~Kleyko, M.~Conti, M.~Zavatteri and R.~Confalonieri,
+``Refusal Before Decoding: Detecting and Exploiting Refusal Signals in Intermediate LLM Activations,''
+arXiv:2605.28553 (2026).
 
 \bibitem{advbench}
 A.~Zou, Z.~Wang, N.~Carlini, M.~Nasr, J.~Z.~Kolter and M.~Fredrikson,
