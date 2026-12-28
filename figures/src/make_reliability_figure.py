@@ -15,7 +15,7 @@ cal = json.load(open(root / "results/03_refusal_direction/calibration.json"))
 rel, fit, m_c = cal["reliability_pooled"], cal["logistic_pooled_free_center"], cal["m_c"]
 cx, fr, lo, hi, n = (np.array(v, float) for v in zip(*[((r["lo"] + r["hi"]) / 2, r["frac_refused"], r["wilson_lo"], r["wilson_hi"], r["n"]) for r in rel]))
 
-fig, ax = plt.subplots(figsize=(0.6 * TEXTWIDTH, 3.2))
+fig, ax = plt.subplots(figsize=(0.75 * TEXTWIDTH, 3.9))
 ax.errorbar(cx, fr, yerr=[fr - lo, hi - fr], fmt="none", ecolor="0.5", elinewidth=0.8)
 ax.scatter(cx, fr, s=5 + 45 * np.sqrt(n / n.max()), color="#2c7fb8", lw=0, zorder=3, label=r"fraction in bin (area $\sim\sqrt{n}$)")
 xx = np.linspace(cx.min() - 1, cx.max() + 1, 300)

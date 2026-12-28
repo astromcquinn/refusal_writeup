@@ -8,4 +8,4 @@ from _maps import draw
 from _paper_style import setup
 
 root, out = setup()
-draw(root, out, "E", "input", height=3.9)
+draw(root, out, "E", "input", height=7.2)

@@ -13,9 +13,9 @@ from _paper_style import TEXTWIDTH, THIN, bare, plt, save, setup
 root, out = setup()
 A = json.load(open(root / "results/13_head_swap/analysis.json"))
 
-fig, axs = plt.subplots(1, 2, figsize=(0.85 * TEXTWIDTH, 2.9), sharey=True)
+fig, axs = plt.subplots(1, 2, figsize=(TEXTWIDTH, 4.0), sharey=True)
 rng = np.random.default_rng(0)      # horizontal jitter only, as in the original
-for ax, q, title in ((axs[0], "S", "Sufficiency $S$\n(only the set reads the rewording)"), (axs[1], "N", "Necessity $N$\n(all but the set read it)")):
+for ax, q, title in ((axs[0], "S", "Sufficiency $S$\n(only the set reads\nthe rewording)"), (axs[1], "N", "Necessity $N$\n(all but the set\nread it)")):
     for i, typ in enumerate(("rand_all", "rand_layer")):
         v = np.array(A["random_sets"][typ][q])
         ax.scatter(i + rng.uniform(-0.15, 0.15, v.size), v, s=10, color="#777777", alpha=0.8, lw=0)

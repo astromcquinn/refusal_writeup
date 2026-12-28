@@ -254,8 +254,8 @@ The numbers are consistent with each other. In the first six layers a small edit
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.385\textwidth]{arrival_curve.png}\hfill
-\includegraphics[width=0.605\textwidth]{gdelta_vs_actual.png}
+\includegraphics[width=0.48\textwidth]{arrival_curve.png}\hfill
+\includegraphics[width=0.5\textwidth]{gdelta_vs_actual.png}
 \caption{Left: the fraction of the change in $m$ that is reproduced by swapping the template-position state at layer $\ell$ (the arrival fraction, equation~(\ref{eq:arrival}) of Appendix~\ref{app:heads}). Right: the linear prediction $L_\ell$ of equation~(\ref{eq:lin}) against the actual change $\Dm$, one point per pair of an original and a rewording.}
 \label{fig:linear}
 \label{fig:arrival}
@@ -279,7 +279,7 @@ Janiak et al.\ \cite{janiak} take the states of three unrelated prompts at the l
 
 The maps were made for 12 triplets of a prompt and two rephrasings, 8 of a prompt and two small edits, and 12 of unrelated prompts for comparison; at the template site the sharpness and the plane fit were then repeated on 32, 32 and 27. Along each side of the triangle, $S_{\max}$ is the largest step of the distance of the last-layer state from its starting value, relative to an even step: 1 for a linear change, large for a plateau followed by a jump. The test fixed in advance read \emph{ramp} for a median below 2.5 on the sides that join different outcomes, and \emph{wall} above 5.
 
-\begin{figure}[t]
+\begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth]{maps_template.png}
 \caption{$m$ over the plane through three rewordings at the template site (layer 15), one panel per triplet of a prompt and two rephrasings. Red is towards refusing and blue towards answering. The solid line is the common threshold $\mc$ and the dashed line the prompt's own threshold where one was measured (Section~\ref{sec:threshold}). The square (the prompt whose run is patched) and the diamonds are the three real prompts, red if refused and blue if answered. Dots are judged completions: filled refused, open answered, grey unclear. Lengths are relative to the norm of the state.}
@@ -327,7 +327,7 @@ The swap of Section~\ref{sec:linear} gives, layer by layer, how much of $\Dm$ ha
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.95\textwidth]{layers.png}
+\includegraphics[width=\textwidth]{layers.png}
 \caption{Left: share of the change in $m$ written into the template positions at each layer, equation~(\ref{eq:share}) of Appendix~\ref{app:heads}, for all pairs (black) and by kind of rewording. Right: the cumulative share, with the arrival fraction of Figure~\ref{fig:linear}.}
 \label{fig:layers}
 \end{figure}

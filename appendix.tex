@@ -37,7 +37,7 @@ On a random sample of 600 pool prompts, the ranking probability of $m$ (Section~
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.6\textwidth]{reliability.png}
+\includegraphics[width=0.75\textwidth]{reliability.png}
 \caption{Fraction of completions judged refused, against $m$. The curve is the logistic fit~(\ref{eq:logistic}) and the dashed line is $\mc$.}
 \label{fig:reliability}
 \end{figure}
@@ -90,7 +90,7 @@ The model can be restarted from the state at any layer and gives identical outpu
 
 \paragraph{One token at a time.} A perturbation was added to the state at one token at layers 6, 12 and 18 and followed to the last layer, for 43 prompts and about 80 directions each. Figure~\ref{fig:single} shows the one-token relative gain $R$ of~(\ref{eq:gain}). Random directions, differences between real prompts and differences between rewordings all shrink: at the last layer $R$ is 0.07 to 0.20 from layer 6, 0.18 to 0.48 from layer 12, and 0.37 to 0.68 from layer 18. Differences between rewordings follow the covariance-matched random directions in every panel. The refusal direction keeps its size better than random directions from layer 12 on (0.35 to 0.83 against 0.24 to 0.66).
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth]{rgain_same_position.png}
 \caption{One-token relative gain $R(\ell\to\ell')$, equation~(\ref{eq:gain}), against the later layer $\ell'$. Each panel is one starting layer and token. Blue: gradient of $m$. Orange: refusal direction. Green: differences between rewordings. Grey: random baselines.}
@@ -491,14 +491,14 @@ For the head swap test, Table~\ref{tab:headswap} gives the sufficiency and neces
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.85\textwidth]{head_top10_vs_random.png}
+\includegraphics[width=\textwidth]{head_top10_vs_random.png}
 \caption{The ten leading heads (\code{top\_10}) against 32 random sets of ten from all heads (\code{rand\_all}), 32 from the same layers (\code{rand\_layer}), ranks 11 to 20, and all 80 heads of layers 7 to 16.}
 \label{fig:headrandom}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.75\textwidth]{head_dose_curve.png}
+\includegraphics[width=0.85\textwidth]{head_dose_curve.png}
 \caption{Sufficiency $S$ and necessity $N$ of the $k$ leading heads, equation~(\ref{eq:SN}), with the first-order share~(\ref{eq:head}) of the same heads. Bands are 95\% intervals.}
 \label{fig:headdose}
 \end{figure}
@@ -508,7 +508,7 @@ The statement that the difference is written mostly by about ten heads therefore
 \section{The threshold of a single prompt: definitions and details}
 \label{app:threshold}
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth]{prompt_thresholds.png}
 \caption{Judged outcome against $m$ for the 300 rewordings of each of the first 16 prompts, coloured by kind of rewording; crosses are unclear completions. Black line and band: the prompt's own threshold $c_i$ and its 95\% interval, with the fitted logistic curve. Red dotted: the common $\mc$. Purple dashed: an earlier estimate from the original 21 versions.}
@@ -621,7 +621,7 @@ Results about the mechanism are stated in $m$ and do not involve a threshold. Wh
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.9\textwidth]{threshold_out_of_sample.png}
+\includegraphics[width=\textwidth]{threshold_out_of_sample.png}
 \caption{Left: for each prompt, the fraction of crossings that are label flips, with the own threshold against the common one. Right: the same fractions by kind of rewording, with 95\% intervals over prompts.}
 \label{fig:oos}
 \end{figure}
@@ -839,7 +839,7 @@ Small edits, input & 0.28 & 1.84 [1.39, 3.48] & 4.51 & 0.887 (0.086) & 1.15 & 6 
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
 \includegraphics[width=\textwidth]{maps_input.png}
 \caption{As Figure~\ref{fig:mapstemplate}, at the input site for the 8 triplets of small edits. Here every point is a real input to the model and every completion an ordinary one.}
@@ -903,9 +903,9 @@ Completions judged refused (clear labels) & 54\% & 74\% & 70\% & 22\% \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
-\includegraphics[width=0.95\textwidth]{models.png}
+\includegraphics[width=\textwidth]{models.png}
 \caption{The four models against relative depth (layer divided by the number of the last layer). (a) Median of $\varepsilon_\ell/\varepsilon_{-1}$ for the difference between two wordings over all tokens, as in Figure~\ref{fig:collective}, left. (b) Median absolute cosine between the displacement of a small edit and the gradient, equation~(\ref{eq:consistency}), with the value for isotropic displacements of the same norms (thin lines). (c) Correlation over the 2{,}400 pairs of the linear prediction~(\ref{eq:lin}) at the template positions with $\Dm$. (d) Median deviation $\nu_m$ of $m$ from the linear prediction when the state over all tokens at one layer is moved from the original's to the rewording's.}
 \label{fig:models}
 \end{figure}

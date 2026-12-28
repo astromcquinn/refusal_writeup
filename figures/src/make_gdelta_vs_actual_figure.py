@@ -34,7 +34,7 @@ art = root / "artifacts/06_fragility"
 own = np.load(art / "proj_cache.npz")["proj"][L][pf, np.arange(len(pairs))].astype(float)
 patched = np.load(art / "patch_m.npy")[:, j] - np.load(art / "patch_m_base_run.npy")[pf, j]
 
-fig, axs = plt.subplots(1, 2, figsize=(0.605 * TEXTWIDTH, 2.4))
+fig, axs = plt.subplots(2, 1, figsize=(0.5 * TEXTWIDTH, 5.8))
 for ax, act, title in ((axs[0], patched, f"swapped at layer {L}"), (axs[1], dm, "full change")):
     for t in TIERS:
         s = tier == t
@@ -48,7 +48,7 @@ for ax, act, title in ((axs[0], patched, f"swapped at layer {L}"), (axs[1], dm, 
     print(f"{title}: r {r:.4f} slope {slope:.4f} sign {sign:.4f} lim {lim:.3f}")
     ax.set_title(f"{title}\n$r$ = {r:.2f}, slope {slope:.2f},\nsame sign {sign:.2f}")
     bare(ax)
-axs[0].set_ylabel(r"actual change of $m$")
+fig.supylabel(r"actual change of $m$")
 fig.supxlabel(r"linear prediction $g\cdot\Delta$")
 axs[0].legend(markerscale=2, handlelength=0.8, loc="upper left", borderaxespad=0, labelspacing=0.15)
 save(fig, out)

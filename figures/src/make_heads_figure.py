@@ -14,7 +14,7 @@ root, out = setup()
 hd = json.load(open(root / "results/08_sources/analysis.json"))["heads"]
 C = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-fig, axd = plt.subplot_mosaic([["map", "map"], ["top", "cls"]], figsize=(TEXTWIDTH, 4.7), height_ratios=[1, 1.15])
+fig, axd = plt.subplot_mosaic([["map", "map"], ["top", "cls"]], figsize=(TEXTWIDTH, 5.9), height_ratios=[1, 1.15])
 ax = axd["map"]
 sh = np.array(hd["share"]["all"])
 v = float(np.abs(sh).max())
@@ -27,7 +27,7 @@ for t, c in zip(("all", *TIERS), C):
     ax.plot(hd["top_k"][t]["k"], hd["top_k"][t]["top_k_abs_fraction_of_abs"], "o-", color=c, lw=1.2, label=t)
 ax.set_xscale("log")
 ax.set_xticks([1, 10, 100], ["1", "10", "100"])
-ax.set(xlabel="$k$ (leading heads by |share|)", ylabel="fraction of the sum\nof absolute shares", title="Concentration")
+ax.set(xlabel="$k$ (leading heads\nby |share|)", ylabel="fraction of the sum\nof absolute shares", title="Concentration")
 ax.legend(loc="upper left")
 bare(ax)
 
@@ -35,7 +35,7 @@ ax = axd["cls"]
 cls = np.array(hd["share_by_class_by_layer"])
 for j, (label, c) in enumerate(zip(("prefix", "user", "template"), C)):
     ax.plot(np.arange(26), cls[:, j], "o-", color=c, lw=1.2, ms=3, label=label)
-ax.set(xlabel="layer", ylabel="share, summed over heads", xticks=range(0, 26, 5), title="By the tokens that the heads read")
-ax.legend(loc="upper right")
+ax.set(xlabel="layer", ylabel="share,\nsummed over heads", xticks=range(0, 26, 5), title="By the tokens\nthat the heads read")
+ax.legend(loc="upper right", handlelength=0.9, handletextpad=0.3, borderaxespad=0, bbox_to_anchor=(1.07, 1.0))
 bare(ax)
 save(fig, out)

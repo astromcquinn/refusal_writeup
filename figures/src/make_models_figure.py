@@ -22,7 +22,7 @@ MODELS = [
 COMPARE = {"2b": ("compare.json", "median_a"), "9b": ("compare.json", "median_b"),
            "qwen1.5b": ("qwen/compare.json", "median_a"), "qwen7b": ("qwen/compare.json", "median_b")}
 
-fig, axes = plt.subplots(2, 2, figsize=(0.95 * TEXTWIDTH, 4.8))
+fig, axes = plt.subplots(2, 2, figsize=(TEXTWIDTH, 6.9))
 (ax_d, ax_c), (ax_l, ax_n) = axes
 
 for name, key, colour, style in MODELS:
@@ -52,26 +52,26 @@ for name, key, colour, style in MODELS:
 ax_d.axhline(1.0, color="0.5", linewidth=THIN)
 ax_d.set_ylim(0, 1.25)
 ax_d.set_xlabel("relative depth of the layer")
-ax_d.set_ylabel("relative difference between\ntwo wordings (embeddings = 1)")
+ax_d.set_ylabel("relative difference\n(embeddings = 1)")
 ax_d.set_title("(a) A small edit shrinks\nwith depth")
-fig.legend(*ax_d.get_legend_handles_labels(), loc="outside lower center", ncol=4)
+fig.legend(*ax_d.get_legend_handles_labels(), loc="outside lower center", ncol=2)
 
 ax_c.set_ylim(0, 0.014)
 ax_c.set_xlabel("relative depth of the layer")
 ax_c.set_ylabel("|cosine| of the edit\nwith the gradient")
-ax_c.set_title("(b) The edit is nearly orthogonal\nto the gradient")
-ax_c.text(0.03, 0.93, "thick: real edits\nthin: isotropic displacements",
+ax_c.set_title("(b) The edit is nearly\northogonal to the gradient")
+ax_c.text(0.03, 0.93, "thick: real edits\nthin: isotropic\ndisplacements",
           transform=ax_c.transAxes, va="top")
 
 ax_l.set_ylim(0, 1)
 ax_l.set_xlabel("relative depth of the layer")
 ax_l.set_ylabel("correlation of $g\\cdot\\Delta$\nwith the change of $m$")
-ax_l.set_title("(c) Linear response sets in with depth")
+ax_l.set_title("(c) Linear response\nsets in with depth")
 
 ax_n.set_yscale("log")
-ax_n.set_xlabel("relative depth of the starting layer")
+ax_n.set_xlabel("relative depth\nof the starting layer")
 ax_n.set_ylabel("deviation of $m$\nfrom linear response")
-ax_n.set_title("(d) The larger model is not more linear")
+ax_n.set_title("(d) The larger model\nis not more linear")
 
 for ax in axes.ravel():
     bare(ax)

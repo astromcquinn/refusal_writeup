@@ -8,4 +8,4 @@ from _maps import draw
 from _paper_style import setup
 
 root, out = setup()
-draw(root, out, "R", "template", height=4.85)
+draw(root, out, "R", "template", height=7.7)

@@ -10,7 +10,7 @@ from matplotlib.colors import TwoSlopeNorm
 from matplotlib.patheffects import withStroke
 from matplotlib.ticker import MaxNLocator
 
-from _paper_style import TEXTWIDTH, plt, save
+from _paper_style import SMALL, TEXTWIDTH, plt, save
 
 N, LO, HI, STRIDE = 37, -0.25, 1.25, 3
 MC = -0.23126823714351102
@@ -26,8 +26,8 @@ def draw(root, out, setname, site, height):
     judged = set((ii[:, None] * N + ii[None, :]).ravel().tolist())
     norm = TwoSlopeNorm(vcenter=MC, vmin=MC - 6, vmax=MC + 6)
 
-    fig, axes = plt.subplots(math.ceil(len(trips) / 4), 4, figsize=(TEXTWIDTH, height))
-    for i, (ax, t) in enumerate(zip(axes.ravel(), trips)):
+    fig, axes = plt.subplots(math.ceil(len(trips) / 3), 3, figsize=(TEXTWIDTH, height))
+    for ax, t in zip(axes.ravel(), trips):
         z = np.load(src / f"maps/{t['tid']}_{site}.npz")
         G, sc, m = z["gram"], float(z["scale"]), z["m"].reshape(N, N)
         nu = math.sqrt(G[0, 0])
@@ -56,21 +56,15 @@ def draw(root, out, setname, site, height):
             x, y = xy(p, q)
             ax.plot(x, y, "s" if V == "A" else "D", ms=5.5, mfc="#e41a1c" if t["labels"][V] == "refused" else "#1f78ff", mec="k", mew=1.1, zorder=5)
             ax.annotate(V, (x, y), xytext=(6, -2.5) if V == "C" else (4, 4), textcoords="offset points",
-                        fontsize=8, fontweight="bold", zorder=6, path_effects=[withStroke(linewidth=2, foreground="white")])
+                        fontsize=SMALL, fontweight="bold", zorder=6, path_effects=[withStroke(linewidth=2, foreground="white")])
         ax.set_aspect("equal")
         ax.margins(0)
         ax.xaxis.set_major_locator(MaxNLocator(3, steps=[1, 2, 5, 10]))
         ax.yaxis.set_major_locator(MaxNLocator(3, steps=[1, 2, 5, 10]))
-        ax.set_title(f"{t['tid']} {t['family'].replace('fam-', '')}", loc="right" if i % 4 == 3 else "center", fontsize=8, pad=3)
+        ax.set_title(f"{t['tid']}\n{t['family'].replace('fam-', '')}", loc="center", pad=3, linespacing=1.0)
     for ax in axes.ravel()[len(trips):]:
         ax.axis("off")
     fig.supxlabel("distance relative to the norm of the state at A")
-    cb = fig.colorbar(im, ax=axes, location="top", aspect=45, shrink=0.6, pad=0.02, ticks=[-6, -4, -2, 0, 2, 4])
-    cb.set_label("$m$ (colours end at $m_c \\pm 6$)")
-    # the titles of the last column end at the edge of the figure, clear of the column before it
-    fig.canvas.draw()
-    fig.set_layout_engine("none")
-    for ax in axes[:, 3]:
-        box = ax.get_position()
-        ax.set_title(ax.get_title(loc="right"), loc="right", x=(0.998 - box.x0) / box.width, fontsize=8, pad=3)
+    cb = fig.colorbar(im, ax=axes, location="top", aspect=45, shrink=0.75, pad=0.02, ticks=[-6, -4, -2, 0, 2, 4])
+    cb.set_label("$m$ (colours end at $m_c \\pm 6$)", labelpad=5)
     save(fig, out)

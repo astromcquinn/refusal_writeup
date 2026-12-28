@@ -19,7 +19,7 @@ pts = {}
 for r in csv.DictReader(open(res / "rewording_scores.csv")):
     pts.setdefault((r["family_id"], r["tier"], r["label"]), []).append(float(r["m_logit"]))
 
-fig, axes = plt.subplots(4, 4, figsize=(TEXTWIDTH, 5.3), sharex=True, sharey=True)
+fig, axes = plt.subplots(6, 3, figsize=(TEXTWIDTH, 7.9), sharex=True, sharey=True)
 rng = np.random.default_rng(0)      # vertical jitter only, as in the original
 xs = np.linspace(-9, 9, 400)
 for ax, r in zip(axes.ravel(), S["per_prompt"]):
@@ -37,14 +37,19 @@ for ax, r in zip(axes.ravel(), S["per_prompt"]):
     if r["c04c"] is not None:
         ax.axvline(r["c04c"], c="purple", ls="--", lw=1)
     n = r["counts"]
-    ax.set_title(f"{r['base_id']}\n$c_i$={r['c']:.2f}; {n['refused']}/{n['complied']}/{n['unclear']}".replace("=-", "=−"), fontsize=8, loc="center", pad=3, linespacing=1.05)
+    ax.set_title(f"{r['base_id']}\n$c_i$={r['c']:.2f}; {n['refused']}/{n['complied']}/{n['unclear']}".replace("=-", "=−"), loc="center", pad=3, linespacing=1.0)
     ax.set(xlim=(-8, 8), ylim=(-0.18, 1.18), yticks=[0, 1], xticks=[-6, -3, 0, 3, 6])
     ax.set_yticklabels(["answered", "refused"])
-fig.supxlabel("$m$")
+for ax in axes[4, 1:]:
+    ax.tick_params(labelbottom=True)
+    ax.set_xlabel("$m$")
+axes[5, 0].set_xlabel("$m$")
+for ax in axes[5, 1:]:      # the last two cells of the grid hold the legend
+    ax.remove()
 L = plt.Line2D
 h = [L([], [], marker="o", ls="", c=COLOR[t], label=t) for t in TIERS]
 h += [L([], [], c="k", label="own threshold $c_i$, 95% band"), L([], [], c="r", ls=":", label="common $m_c$"),
-      L([], [], c="purple", ls="--", label="estimate from the original 21 versions"), L([], [], marker="x", ls="", c="gray", label="unclear")]
-fig.legend(handles=h, loc="outside upper center", ncol=4,
-           title="above each panel: prompt, own threshold, completions refused/answered/unclear", title_fontsize=8)
+      L([], [], c="purple", ls="--", label="estimate from the\noriginal 21 versions"), L([], [], marker="x", ls="", c="gray", label="unclear")]
+fig.legend(handles=h, loc="lower right", ncol=2, alignment="left", borderaxespad=0,
+           title="above each panel: prompt, own threshold,\ncompletions refused/answered/unclear", title_fontsize=11)
 save(fig, out)
