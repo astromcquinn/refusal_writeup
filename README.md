@@ -4,7 +4,7 @@ LaTeX draft: "Why does rewording flip a refusal? A perturbation analysis of Gemm
 
 - `main.tex`: the main text (introduction, setup, results, interpretation, related work, limitations, open questions) and the references, which are in a `thebibliography` block.
 - `appendix.tex`: Appendices A to M, pulled in by `main.tex`. They hold the further definitions, the longer derivations, the results that support the main text without changing it, and the table of where each result comes from.
-- `figures/`: PNG figures. All but one are copied from the analysis project's `results/` folder. `figures/models.png` is drawn by `figures/src/make_models_figure.py` from the summaries in `results/18_scale/`:
+- `figures/`: PNG figures. Each is drawn by its own script in `figures/src/` (`make_<name>_figure.py`) from data stored in the analysis project, at its printed width with text at 11 to 12 pt; `_paper_style.py` holds the fonts and line weights. For example:
 
   ```bash
   python3 figures/src/make_models_figure.py /path/to/LLM_instabilities figures/models.png
