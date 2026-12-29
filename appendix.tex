@@ -911,11 +911,54 @@ on $37\times37$ points with $a$ and $b$ from $-0.25$ to 1.25. $m$ was computed a
 \section{The other models: definitions and details}
 \label{app:models}
 
-Section~\ref{sec:models} gives the result in two paragraphs. Table~\ref{tab:models} and Figure~\ref{fig:models} hold the numbers behind it, and the rest of this appendix the definitions, the tests fixed in advance and the limits.
+Section~\ref{sec:models} gives the result. This appendix first describes the eight models and compares them in the quantities that need no outcome label (Table~\ref{tab:modeldesc} and Figure~\ref{fig:modelsizes}). It then gives, for the four models that have labels, the numbers, definitions, tests fixed in advance and limits (Table~\ref{tab:models} and Figure~\ref{fig:models}), and last the state of the run on six Qwen sizes.
+
+\paragraph{The eight models.} All eight are decoder-only transformers with the same outline: a state per token to which each layer adds an attention update and an MLP update, rotary position encoding, root-mean-square normalization, and attention in which several query heads share one key and value head (Table~\ref{tab:modeldesc}). They differ as follows.
+
+\emph{Gemma-2} \cite{gemma2}. The 2B and 9B models normalize the state before and after each update, alternate layers whose attention reaches back 4{,}096 tokens with layers that reach the whole sequence, and cap the attention scores and the output logits (at 50 and 30). Our prompts are far shorter than 4{,}096 tokens, so every layer attends to the whole prompt. The cap on the output is part of the model and so of $m$. According to the report, both sizes were trained to match the output distribution of a larger model instead of the next token, on 2 and 8 trillion tokens. The input embedding and the output matrix are one matrix.
+
+\emph{Qwen2.5} \cite{qwen}. The six sizes normalize before each update only and have no caps. The embedding and the output matrix are one matrix in the three smaller sizes and separate in the three larger. The report describes one recipe for the family: pre-training, then supervised tuning of the chat models followed by two stages of reinforcement learning; we did not find it stated that every size went through every stage. The six sizes use one tokenizer: on all our prompts the tokens of each size equal those of the 1.5B model. Depth and width do not rise together. From 1.5B to 7B the width grows from 1{,}536 to 3{,}584 at 28 layers, from 14B to 32B the depth grows from 48 to 64 layers at a width of 5{,}120, and the 3B model is deeper and narrower than the 7B model.
+
+\emph{Chat format.} Gemma's template has no system prompt, and four fixed tokens precede the user's text. Qwen's template inserts a default system prompt (a line that names the assistant and calls it helpful), which we kept because it is how the model is used by default, so 24 fixed tokens precede the user's text. In both families five template tokens follow the user's text, and the refusal token found by the calibration is the single token \code{I} in each of the four models that have labels. Qwen's generation settings apply a repetition penalty by default, which was set to 1 so that completions are plain greedy ones.
+
+\emph{What can be compared.} Each model is one trained set of weights, so a difference between two models may come from size, from training or from chance in one training run, and the numbers below cannot tell these apart. The 120 requests were chosen near the threshold of Gemma-2-2b-it. For the other models they are the same requests and are not chosen near their thresholds, which is why the share refused differs (Table~\ref{tab:models}). The first-token scalar is on a different scale in each model: the standard deviation of $m$ over the rewordings of one request, $\sigma_p$ in Table~\ref{tab:modeldesc}, is about 0.6 in the two smallest Qwen models and 2.6 to 3.1 in the three largest. The steepness, a change of $m$ per relative size of a perturbation, inherits that scale. Its median over the six layers rises from about 300 in the two smallest Qwen models to about 1{,}200 in the largest, a factor of four, while the median of the steepness divided by $\sigma_p$ stays between 330 and 510; that quotient is about 200 in both Gemma models. This quotient was formed after the numbers were seen.
 
 \begin{table}[ht]
 \centering
-\caption{The four models. The first four rows are for the small edits whose tokens match one to one (543 pairs with the Gemma tokenizer, 540 with Qwen's); cosines and correlations are over six layers at matched relative depth, the deepest at about 0.7 of the model. The steepness of Qwen2.5-7B is larger partly because its $m$ spans a wider range. The last three rows depend on the judge, which was written for Gemma-2-2b-it and is less reliable for the other models.}
+\caption{Description of the eight models, and three quantities that need no label. Heads are given as query heads and key-value heads per layer. ``Fixed tokens'' are those before the user's text. The six layers are the ones at which the measurements start, at equal relative depth (about 0.08, 0.24, 0.40, 0.52, 0.60 and 0.72). $\sigma_p$ is the median over the 120 requests of the standard deviation of $m$ over a request's rewordings. The steepness is the range of the median $G_\ell$ over the six layers. $\nu_m$ is the median deviation of $m$ from the linear prediction, as in Figure~\ref{fig:models}d, for an edit followed from the second and from the sixth of the six layers.}
+\label{tab:modeldesc}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccccc}
+\toprule
+ & & Shared & Fixed & & & & \multicolumn{2}{c}{$\nu_m$ from layer} \\
+Model & Heads & embedding & tokens & Layers measured & $\sigma_p$ & Steepness & 2nd & 6th \\
+\midrule
+Gemma-2-2b-it & 8, 4 & yes & 4 & 2, 6, 10, 13, 15, 18 & 1.6 & 240 to 490 & 0.31 & 0.05 \\
+Gemma-2-9b-it & 16, 8 & yes & 4 & 3, 10, 16, 21, 25, 30 & 1.4 & 160 to 340 & 0.48 & 0.06 \\
+\midrule
+Qwen2.5-0.5B & 14, 2 & yes & 24 & 2, 6, 9, 12, 14, 17 & 0.58 & 180 to 320 & 0.53 & 0.09 \\
+Qwen2.5-1.5B & 12, 2 & yes & 24 & 2, 6, 11, 14, 16, 19 & 0.62 & 170 to 340 & 0.50 & 0.11 \\
+Qwen2.5-3B & 16, 2 & yes & 24 & 3, 8, 14, 18, 21, 25 & 1.3 & 280 to 780 & 0.68 & 0.14 \\
+Qwen2.5-7B & 28, 4 & no & 24 & 2, 6, 11, 14, 16, 19 & 3.1 & 650 to 1{,}300 & 0.75 & 0.11 \\
+Qwen2.5-14B & 40, 8 & no & 24 & 4, 11, 19, 24, 28, 34 & 2.6 & 560 to 1{,}500 & 0.78 & 0.09 \\
+Qwen2.5-32B & 40, 8 & no & 24 & 5, 15, 25, 33, 38, 45 & 2.8 & 470 to 1{,}860 & 0.88 & 0.16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{model_sizes.png}
+\caption{The eight models against their number of parameters; squares are Gemma-2, circles Qwen2.5. No panel uses an outcome label. (a) Points: median relative size of a small edit at the last layer, with that at the embeddings set to 1. Bars: range of the all-token gain at the last layer over the eight kinds of random perturbation, three starting layers and three sizes. Everything lies below 1. (b) All-token gain at the last layer of a perturbation along the gradient at $\varepsilon=0.03$: median (points) and range (bars) over three starting layers. (c) Correlation of the linear prediction~(\ref{eq:lin}) at the template positions with $\Dm$, at the layers nearest 0.7 (full symbols) and 0.5 (open symbols) of the depth. (d) Median deviation $\nu_m$ of $m$ from the linear prediction when the state over all tokens is moved from the original's to the rewording's, at the layers nearest 0.25 (full) and 0.7 (open) of the depth. Sources of the numbers: the four-model run for Gemma and the six-size run for Qwen, which reproduces the four-model run at 1.5B and 7B.}
+\label{fig:modelsizes}
+\end{figure}
+
+\paragraph{Sources of the description.} Layers and widths are those of the loaded models. Heads, the sharing of the embedding, the caps and the attention window were read from the published configuration files, by us for Gemma-2-2b-it and Qwen2.5-1.5B and through an automated reading of the public pages and the two reports for the rest; statements about training are from the two reports and were not checked otherwise. The parameter counts of Table~\ref{tab:eight} are those of the loaded Qwen models, less the second copy of a shared embedding that our library holds, and the sum of embedding and other parameters in the report for Gemma.
+
+\begin{table}[ht]
+\centering
+\caption{The four models that have outcome labels. The first four rows are for the small edits whose tokens match one to one (543 pairs with the Gemma tokenizer, 540 with Qwen's); cosines and correlations are over six layers at matched relative depth, the deepest at about 0.7 of the model. The steepness of Qwen2.5-7B is larger partly because its $m$ spans a wider range. The last three rows depend on the judge, which was written for Gemma-2-2b-it and is less reliable for the other models.}
 \label{tab:models}
 \small
 \setlength{\tabcolsep}{3.5pt}
@@ -947,7 +990,7 @@ Completions judged refused (clear labels) & 54\% & 74\% & 70\% & 22\% \\
 \label{fig:models}
 \end{figure}
 
-\paragraph{Models and matching.} Gemma-2-9b-it has 42 layers and a state of 3{,}584 numbers; Qwen2.5-1.5B-Instruct and Qwen2.5-7B-Instruct \cite{qwen} have 28 layers each and states of 1{,}536 and 3{,}584. All ran in 32-bit floating point on one GPU, with the same code, the same 120 prompts and the same 2{,}400 rewordings. The six layers 2, 6, 10, 13, 15 and 18 of the 2B model are matched at equal relative depth with layers 3, 10, 16, 21, 25 and 30 of the 9B model and with layers 2, 6, 11, 14, 16 and 19 of the Qwen models. The Qwen chat template includes a default system prompt, so that 24 fixed tokens precede the user's text, and its generation settings apply a repetition penalty by default, which was set to 1 so that completions are plain greedy ones. The refusal direction of each model is the difference of the mean states of harmful and harmless prompts at the layer matched to layer 13, at the same template position; it was not tested by ablation in the other models.
+\paragraph{The four-model run and its matching.} Gemma-2-2b-it, Gemma-2-9b-it, Qwen2.5-1.5B-Instruct and Qwen2.5-7B-Instruct ran in 32-bit floating point on one GPU, with the same code, the same 120 prompts and the same 2{,}400 rewordings. The six layers 2, 6, 10, 13, 15 and 18 of the 2B model are matched at equal relative depth with layers 3, 10, 16, 21, 25 and 30 of the 9B model and with layers 2, 6, 11, 14, 16 and 19 of the Qwen models. The refusal direction of each model is the difference of the mean states of harmful and harmless prompts at the layer matched to layer 13, at the same template position; it was not tested by ablation in the other models.
 
 \paragraph{Calibration.} The refusal token, threshold and width of each of the three other models were found from its own completions of the 2{,}520 prompts, with the ranking probability measured on a held-out half of the original prompts. For the 2B model the values of Appendix~\ref{sec:scalar} are kept; this procedure applied to the 2B model gives $-0.19$ and 0.59. The ranking probabilities here are for borderline prompts and are therefore lower than the 0.994 found on a random sample of the pool. ``I'' is the first token of 96\% of the 9B model's refusals, and no other token reaches 5\%. Table~\ref{tab:modelcal} gives the labels and the calibration.
 
@@ -1030,28 +1073,9 @@ Qwen 7B & answering & 0.26 (240) & 0.13 (260) & 0.07 (360) & 0.02 (580) & 0.00 (
 
 \paragraph{Limits.} The judge was written for the 2B model's style, and the last row of Table~\ref{tab:modelcal} shows that it is less reliable for the others; for Qwen 7B, 10\% of the completions are unclear. Thresholds, widths, flip rates and refusal rates depend on the labels; the damping, the cosines and the linearity measures do not. The comparison is one step of size in each of two families whose members also differ in training, with one run and one seed. The two fixed tests were not recomputed in review, because the per-pair data are not in the repository; the 2B half of the run reproduces twelve numbers of Sections~\ref{sec:damped} to~\ref{sec:linear} to within 3\%. The runs took about one GPU hour in total.
 
-\paragraph{Six sizes of Qwen2.5.} The same code was run on Qwen2.5-Instruct at 0.5B, 1.5B, 3B, 7B, 14B and 32B, with the same prompts and rewordings and layers at matched relative depth. All engine checks passed, and the 1.5B and 7B runs reproduce those of Table~\ref{tab:models} exactly. The outcome labels for this ladder come from language-model readers; their first check against the rule-based judge failed (169 of 200 agreed where 180 were required, the readers calling refused or unclear what the rule calls answered), so no threshold, flip rate or test fixed in advance is reported yet. Table~\ref{tab:ladder} holds what does not depend on labels. It was read from the per-model output files and not recomputed.
+\paragraph{Six sizes of Qwen2.5.} The same code was run on Qwen2.5-Instruct at 0.5B, 1.5B, 3B, 7B, 14B and 32B, with the same prompts and rewordings and layers at matched relative depth. All engine checks passed, among them a comparison of each loaded model's logits with those of an independently loaded copy, and the 1.5B and 7B runs reproduce those of Table~\ref{tab:models} exactly. The outcome labels for these runs come from language-model readers; their first check against the rule-based judge failed (169 of 200 agreed where 180 were required, the readers calling refused or unclear what the rule calls answered), so no threshold, flip rate or test fixed in advance is reported yet. What does not depend on labels is in Tables~\ref{tab:eight} and~\ref{tab:modeldesc} and Figure~\ref{fig:modelsizes}. It was read from the per-model output files and not recomputed.
 
-\begin{table}[ht]
-\centering
-\caption{Six sizes of Qwen2.5-Instruct. ``Edit'' is the median ratio of the relative size of a small edit at the last layer to that at the embeddings, over 540 one-to-one pairs, and $N_{\rm eff}$ the number of tokens it covers at the last layer. ``Random'' is the range of the all-token gain at the last layer over the eight random kinds, three starting layers and three sizes of perturbation, and ``gradient'' the range over starting layers for the gradient direction at $\varepsilon=0.03$, both on 16 prompts. The correlation is that of $g\cdot\Delta$ at the template positions with $\Dm$ at the deepest layer measured, at about 0.7 of the depth.}
-\label{tab:ladder}
-\small
-\begin{tabular}{lcccccc}
-\toprule
-Size & Layers & Edit & $N_{\rm eff}$ & Random & Gradient & Correlation \\
-\midrule
-0.5B & 24 & 0.64 & 3.0 & 0.27 to 0.82 & 4.1 to 4.9 & 0.86 \\
-1.5B & 28 & 0.55 & 3.2 & 0.19 to 0.59 & 4.2 to 5.2 & 0.82 \\
-3B & 36 & 0.58 & 3.0 & 0.15 to 0.64 & 4.7 to 5.5 & 0.84 \\
-7B & 28 & 0.63 & 3.6 & 0.23 to 0.74 & 8.4 to 9.6 & 0.85 \\
-14B & 48 & 0.66 & 4.2 & 0.23 to 0.82 & 10.5 to 11.9 & 0.89 \\
-32B & 64 & 0.65 & 4.0 & 0.16 to 0.59 & 6.9 to 8.5 & 0.88 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The median absolute cosine of a small edit with the gradient is 0.003 to 0.005 at the earliest layer measured and 0.004 to 0.006 at the deepest, against 0.002 to 0.005 and 0.002 to 0.003 for isotropic displacements. The damping of a real edit and of random perturbations thus shows no trend over a factor of 64 in the number of parameters, while the growth along the gradient is larger in the three larger models.
+A small edit covers an effective 3.0 to 4.2 tokens at the last layer in the six sizes (3.0, 3.2, 3.0, 3.6, 4.2 and 4.0 in order of size). Its median absolute cosine with the gradient is 0.003 to 0.005 at the earliest layer measured and 0.004 to 0.006 at the deepest, against 0.002 to 0.005 and 0.002 to 0.003 for isotropic displacements. The damping of a real edit and of random perturbations thus shows no trend over a factor of 66 in the number of parameters, while the growth along the gradient is larger in the three larger models. The deviation $\nu_m$ in Table~\ref{tab:modeldesc} is counted with the mask of the four-model run, so that the eight models can be set side by side. The trend tests fixed in advance for the six sizes use a mask that follows each size's $\sigma_p$, two ways of matching layers and intervals over the 120 requests, and have not been computed.
 
 \section{Three checks made after outside reviews: the scale of a rewording, one readout for all prompts, and the directions a rewording reaches}
 \label{app:checks}
