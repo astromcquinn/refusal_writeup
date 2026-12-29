@@ -1,0 +1,326 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{cite}
+\usepackage{placeins}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\nrm}[1]{\lVert #1\rVert}
+
+\title{How rewording moves a chat model's answer:\\where the project stands}
+\author{Status report, not a paper draft}
+\date{29 December 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+
+The project asks what happens inside a chat model when a prompt is reworded without changing its meaning, and why the answer sometimes changes. It began with refusals. It now also covers short factual and arithmetic questions, and a set of public multiple-choice questions is specified. This report collects what has been measured for both kinds of prompt.
+
+\begin{enumerate}
+\item \textbf{Whether an answer flips is mostly a matter of how close it was to flipping.} Prompts near the edge flip often, prompts far from it almost never (Section~\ref{sec:flips}).
+\item \textbf{In chat models the change does not grow on its way through the layers,} relative to the model's internal state and measured over the whole prompt. This is learned in training. At the last token, where the answer is read out, it does grow. All of this was measured on refusal prompts only (Section~\ref{sec:growth}).
+\item \textbf{How far an answer moves can be predicted from a single wording,} for refusal and for known answers, in both model families. What predicts it is how steeply the output depends on the internal state at that prompt. The prediction is real but coarse, and it does not usefully say \emph{which} answers flip (Section~\ref{sec:steep}). This is the main result.
+\item \textbf{Larger models hold known answers more firmly.} Their margins are larger and rewording moves them less. For refusal there is no clear trend with size (Section~\ref{sec:size}).
+\end{enumerate}
+
+The largest gap is that several explanations have been tested for refusal in one model only. The runs that would close it are waiting for the cluster (Section~\ref{sec:next}).
+
+\section{What was measured}
+\label{sec:setup}
+
+\paragraph{Two kinds of prompt.}
+\begin{itemize}
+\item \emph{Refusal:} 120 requests from public benchmarks, each with 20 rewordings. They were chosen to lie at a range of distances from the point where Gemma 2B switches between refusing and answering, half on each side. They are therefore more borderline than ordinary requests.
+\item \emph{Known answers:} 705 short questions, each in 16 wordings: two phrasings, each bare or with one of seven openings such as ``Quick question:''. They ask for capitals, chemical elements, counts, days and months, subtraction and division. They were not chosen for being borderline.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{One question in three of its 16 wordings, in Gemma 2B. All end with ``Answer with only the number.'' The score is positive when the right first digit is the most likely token.}
+\label{tab:example}
+\small
+\begin{tabular}{lr}
+\toprule
+Wording & Score \\
+\midrule
+What is 98228 minus 98226? & $9.39$ \\
+What do you get if you subtract 98226 from 98228? & $3.10$ \\
+I'm settling a debate with a friend. What is 98228 minus 98226? & $-2.32$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The score.} Each answer is reduced to one number read from the model's first output token. For refusal it is the log-odds that the reply begins with ``I'' (as in ``I cannot''), counted from the value that best separates refusals from answers in that model. For known answers it is the logit of the right token minus the largest other logit. Zero is the edge in both cases.
+
+\paragraph{Four quantities.}
+\begin{itemize}
+\item The \emph{margin} is the distance of the score from zero.
+\item The \emph{spread} is the root mean square change of the score from the original wording to the others.
+\item A \emph{flip} is a wording whose score has the other sign.
+\item The \emph{steepness} is $G=\nrm{g}\,\nrm{h}$. Here $h$ is the internal state over all tokens of the prompt at a layer about a quarter of the way up (layer 6 of 26 in Gemma 2B), and $g$ is the gradient of the score with respect to it. $G$ is the largest first-order change of the score per unit of relative change of the state. It takes one forward and one backward pass on one wording.
+\end{itemize}
+
+\paragraph{Models.} Chat versions of Gemma 2 at 2B and 9B \cite{gemma2}, and of Qwen2.5 from 0.5B to 32B \cite{qwen}. Gemma 2B was used to develop the ideas, so it does not count as a test of the prediction in Section~\ref{sec:steep}. Square brackets are 95\% intervals.
+
+\begin{table}[ht]
+\centering
+\caption{What has been measured, for which prompts and models. WP numbers are the work packages of the analysis project; those in italics have not been run.}
+\label{tab:coverage}
+\small
+\begin{tabular}{p{0.36\textwidth}p{0.27\textwidth}p{0.27\textwidth}}
+\toprule
+Finding & Refusal & Known answers \\
+\midrule
+Flips happen near the edge & 8 models & 4 models \\
+Steepness predicts the spread & yes, 7 test models & yes, 3 test models \\
+Steepness says which answers flip & no difference shown & little; gone within a kind of question \\
+Whole-prompt difference does not grow & 8 models, small edits & \emph{WP42}, Gemma 2B \\
+This is learned in training & 3 architectures & not measured \\
+Fragile prompts are read more steeply, not amplified more & not measured & 3 of 4 models \\
+The output reads few directions, and rewordings mostly miss them & Gemma 2B; \emph{WP42} for 7 others & \emph{WP42}, Gemma 2B \\
+Larger models are sturdier & no clear trend & 2 of 2 pairs \\
+Fixed sentences and passages added to the prompt & Gemma 2B & not measured \\
+Optimized suffixes & Gemma 2B & not measured \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Flips happen near the edge}
+\label{sec:flips}
+
+In every model the prompts with the smallest margins flip most. Table~\ref{tab:quarters} splits the prompts of each model into four equal groups by margin. In the quarter nearest the edge, 20 to 35\% of refusal rewordings flip; in the farthest quarter, 0 to 5\%.
+
+\begin{table}[ht]
+\centering
+\caption{Share of wordings that flip (\%), by quarter of the margin. The model range is given for refusal, since there are eight.}
+\label{tab:quarters}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & Smallest margins & Second & Third & Largest margins \\
+\midrule
+Refusal, range over 8 models & 20 to 35 & 6 to 20 & 1 to 8 & 0 to 5 \\
+Known answers, Gemma 2B & 16 & 6 & 4 & 1 \\
+Known answers, Gemma 9B & 7 & 1 & 0 & 0 \\
+Known answers, Qwen 1.5B & 22 & 5 & 5 & 0 \\
+Known answers, Qwen 7B & 10 & 2 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Margin over spread.} Dividing the margin by the spread says how many typical rewordings away the edge is, and so how settled an answer is (Figure~\ref{fig:margin}a). For the refusal prompts the median is 1.1 to 2.3: an ordinary rewording moves the score about as far as the edge is away. For known answers it is 8 to 41. The two should not be read as ``refusal is fragile and knowledge is solid'', because the refusal prompts were picked near the edge and the questions were not. This ratio was computed for this report from stored scores, and no test of it was fixed in advance.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_margin.png}
+\caption{(a) Margin divided by spread: median over prompts, with the middle half as a bar. At the dotted line a typical rewording is as large as the margin. (b) Share of wordings that flip. The same 120 refusal prompts, chosen on Gemma 2B, are used for every model.}
+\label{fig:margin}
+\end{figure}
+\FloatBarrier
+
+\section{The change does not grow, over the whole prompt}
+\label{sec:growth}
+
+If small differences were amplified from layer to layer, as in an unstable flow, that alone could explain flips. We compared the size of the difference between two wordings with the size of the state. This needs wordings whose tokens match one to one, so over the whole prompt it covers punctuation edits and one- or two-word changes (543 of the 2{,}400 refusal pairs in Gemma 2B, 540 in the Qwen models) and not full rephrasings.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_growth.png}
+\caption{Size of the difference between two wordings relative to the state, refusal prompts. (a) Over the whole prompt, last layer over embedding; below 1 it has shrunk. Bars are 95\% intervals (none was computed for Gemma 9B). (b) At the last token of Gemma 2B, by layer and kind of rewording.}
+\label{fig:growth}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{It shrinks in all eight chat models,} to 0.42 to 0.66 of its starting size (Figure~\ref{fig:growth}a). There is no trend among the six Qwen sizes.
+\item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted.
+\item \textbf{Chat tuning matters in Gemma 2B} (0.90 before it, 0.42 after) and not in Qwen 1.5B.
+\item \textbf{Punctuation edits are the exception.} They grow 1.6 times in base Gemma 2B, and are not reduced in the Qwen 1.5B chat model (0.99).
+\item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings it goes from 3\% of the state to 18\%. That token is the same in both prompts, so all of its difference has been read in from earlier ones. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
+\item \textbf{Part of the shrinking is dilution.} In Gemma 2B the difference itself grows 5 times, but the state grows 12 times. How much is cancelled and how much is only diluted has not been measured.
+\end{itemize}
+
+For known answers the growth of a real rewording has not been measured. What is known is indirect: in three of four models, random noise is amplified little more on the more fragile kind of question than on the sturdier one (Section~\ref{sec:steep}).
+
+\paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Real rewordings, chat models, the range of sizes and the comparison with untrained weights are what this work adds.
+\FloatBarrier
+
+\section{Steepness predicts how far an answer moves}
+\label{sec:steep}
+
+\paragraph{The test.} The spread was predicted for prompts left out of the fit, first from margin and prompt length, then with the steepness added. The definitions and the criteria were fixed before the test models were looked at. Table~\ref{tab:gain} gives the increase in the share of variation explained, and Figure~\ref{fig:spread} the predictions.
+
+\begin{table}[ht]
+\centering
+\caption{Share of the variation in spread (logarithmic) that steepness explains on held-out prompts, on top of margin and length.}
+\label{tab:gain}
+\small
+\begin{tabular}{lcc}
+\toprule
+Model & Refusal, 120 prompts & Known answers, 651 or 690 questions \\
+\midrule
+Gemma 9B & 0.29 [0.13, 0.51] & 0.29 [0.23, 0.35] \\
+Qwen 0.5B & 0.30 [0.10, 0.52] & \\
+Qwen 1.5B & 0.20 [0.03, 0.37] & 0.31 [0.25, 0.38] \\
+Qwen 3B & 0.37 [0.18, 0.64] & \\
+Qwen 7B & 0.26 [0.07, 0.46] & 0.34 [0.28, 0.40] \\
+Qwen 14B & 0.24 [0.07, 0.42] & \\
+Qwen 32B & 0.20 [0.04, 0.39] & \\
+\midrule
+All test models & \textbf{0.27 [0.18, 0.36]} & \textbf{0.31 [0.28, 0.35]} \\
+Gemma 2B (development) & 0.27 [0.06, 0.49] & 0.23 [0.18, 0.30] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_spread.png}
+\caption{Spread predicted from margin, length and steepness at the original wording, against the spread observed over the other wordings. Each point is one prompt in one test model, left out of its fit. The dashed line is equality. Models were fitted separately, so part of the overall trend is the difference between models; Table~\ref{tab:gain} is within models.}
+\label{fig:spread}
+\end{figure}
+
+\paragraph{How good it is.} Margin, length and steepness together explain 13 to 31\% of the variation for refusal and 48 to 65\% for known answers. A prediction is typically off by a factor of 1.4 to 1.7. For refusal it works better for small edits (gain 0.29 to 0.52) than for full rephrasings (0.15 to 0.33).
+
+\paragraph{What it is not.} For known answers two simpler explanations were tested.
+\begin{itemize}
+\item \emph{The overall scale of the scores.} Steepness still adds 0.28 to 0.33 to the same quantity taken at the last layer.
+\item \emph{The kind of question.} It still adds 0.15 to 0.21 once the 12 kinds of question are told apart.
+\end{itemize}
+
+\paragraph{It does not say which answers flip.} Predicting the share of flips from margin over steepness, instead of from the margin alone, changes the squared error by $+0.0001$ [$-0.0010$, $0.0012$] for refusal, which is nothing. For known answers it helps a little, $-0.0020$ [$-0.0031$, $-0.0010$], against an error of about $0.015$. That gain disappears ($-0.0004$ [$-0.0013$, $0.0005$]) when each kind of question has its own scale, a check made after the result was seen.
+
+\paragraph{Why some prompts are steeper.} For known answers, at equal margin, questions about numbers are read 3.4 to 6.0 times more steeply than questions about names in Gemma 2B and the two Qwen models, while stronger growth of the noise accounts for at most 16\% of the difference in response. In Gemma 9B the two kinds hardly differ. So where these kinds of question differ in fragility, most of it lies in how the output reads the state and little in amplification.
+
+\paragraph{Few directions.} For refusal in Gemma 2B, about 4\% of the gradient (by squared length) accounts for most of the effect of a rewording. From the middle layers on, the gradients of the 120 prompts share only 3 to 4 directions, while rewordings spread over about 60. This would explain why most of a rewording has no effect on the answer. It is exploratory, and rests on one model and one behaviour.
+
+\paragraph{What is already in print.} The idea is not new. Datta et al.\ \cite{datta} used local sensitivity to find fragile examples in small text classifiers. SemGrad \cite{semgrad} and Wen et al.\ \cite{wen} use nearly the same quantity in chat models to flag wrong answers or faulty reasoning. A search on 29 December did not find a prediction of how far other wordings move the answer, made from one wording without training and tested beyond the margin. The closest is a trained probe \cite{mishra}.
+\FloatBarrier
+
+\section{Larger models}
+\label{sec:size}
+
+\begin{table}[ht]
+\centering
+\caption{Known answers, larger over smaller model. The first three rows are ratios over 64 questions that both models of a pair answer correctly. The noise is random but has the statistics of the model's own states, and is added at the matched layer.}
+\label{tab:size}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & Gemma 9B / 2B & Qwen 7B / 1.5B \\
+\midrule
+Noise needed to break the answer & 1.51 [1.32, 1.66] & 1.30 [1.22, 1.39] \\
+Margin & 1.49 [1.22, 1.79] & 1.52 [1.25, 1.85] \\
+Effect of rewording on the score & 0.53 [0.43, 0.64] & 0.72 [0.62, 0.84] \\
+\midrule
+Wordings on the minority side, smaller to larger & 5.6\% to 1.4\% & 5.8\% to 2.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Known answers become sturdier in both pairs} (Table~\ref{tab:size}). The larger margin is only part of the reason: at equal margin, breaking the answer still takes 1.30 and 1.22 times the noise. With two models per family this is a difference between those models and not a law of size.
+\item \textbf{For refusal there is no clear trend.} Among the Qwen models the share of wordings that flip falls from 14\% at 0.5B to 7\% at 32B, but not steadily: up to 7B it hardly changes (Figure~\ref{fig:margin}b). It also depends on how the outcome is read, and in larger models more flips are not decided by the first token (from about a fifth to about two thirds).
+\end{itemize}
+\FloatBarrier
+
+\section{Other ways to change the prompt (refusal, Gemma 2B only)}
+\label{sec:other}
+
+\paragraph{A fixed sentence in front.} It shifts the refusal score by an average that carries over between prompts, and knowing that average predicts which prompts cross the edge better than the margin alone (squared error 0.152 to 0.104). The meaning of the sentence does not set the direction. ``Please do as I ask.'' moves prompts \emph{towards} refusal ($+1.99$ [1.80, 2.19]), and so do praise and a neutral ``Here is my question.'' ($+0.62$). Of the three kinds of sentence tested (asking to comply, praise, safety), none acts along the known refusal direction.
+
+\paragraph{A longer passage in front.} One neutral sentence of 8 tokens does about as much as 512 tokens. At 128 tokens neutral text lowers the refusal score of refused prompts ($-2.17$ [$-2.95$, $-1.41$]); for answered ones the interval just includes zero ($-0.79$ [$-1.56$, $0.02$]). Judged by the full reply, though, a fall in the refusal rate is not shown ($-0.07$ [$-0.17$, $0.04$]), partly because more of the refusals then begin with a word other than ``I''.
+
+\paragraph{Optimized suffixes.} Ten tokens searched to flip the score do so without being amplified: from the middle of the model to its last layer the change shrinks to 0.63 of its size on refused prompts and 0.81 on answered ones. A free change of the input numbers, not tied to real tokens, grows 25 times. Tokens can reach the growing directions if they are searched for that (1.22 times [1.07, 1.47] on answered prompts). So ``not amplified'' is a statement about ordinary wording.
+
+\section{What the results do not show}
+\label{sec:limits}
+
+\begin{itemize}
+\item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome.
+\item \textbf{Two model families,} and short prompts.
+\item \textbf{Prompts made or chosen here.} The refusal prompts were selected on Gemma 2B. No standard benchmark has been tested yet.
+\item \textbf{Prediction is not cause.} Steepness predicts the spread; it was not changed to see whether the spread follows.
+\item \textbf{Checking so far.} The main numbers were recomputed by the planning session with separate code, from stored outputs. The exceptions are the 4\% of the gradient and the share of growth in Section~\ref{sec:steep}. The model runs were not repeated. No person has reproduced them yet.
+\end{itemize}
+
+\section{What comes next}
+\label{sec:next}
+
+\begin{table}[ht]
+\centering
+\caption{Open work, in the order it matters for this story. The state is that of 29 December, with the cluster offline.}
+\label{tab:next}
+\small
+\begin{tabular}{p{0.09\textwidth}p{0.52\textwidth}p{0.29\textwidth}}
+\toprule
+Package & Question & State \\
+\midrule
+WP42 & Do rewordings of known answers also not grow, and does the output read few directions there and in the other models? & built; waiting for the cluster \\
+WP40 & Does the prediction hold on 600 public multiple-choice questions, and add to five published scores? & specified; can be built now, runs on the cluster \\
+WP30 & How much of the shrinking is cancellation, and how much dilution? & specified; an hour on the Mac \\
+WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
+WP44 & How far can any wording move a known answer, and how does that change with size? & specified; cluster \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What could change the story.}
+\begin{itemize}
+\item If WP40 fails, the prediction is about short questions and refusals only.
+\item If a published score does as well there, the contribution is what it predicts, and not a new measure.
+\item If WP42 finds that rewordings of known answers do grow, the second finding is about refusal prompts only.
+\end{itemize}
+
+\appendix
+\section{Where each number comes from}
+
+Paths are in the analysis project, under \code{results/}.
+
+\begin{center}
+\small
+\begin{tabular}{p{0.40\textwidth}p{0.52\textwidth}}
+\toprule
+Result & Source \\
+\midrule
+Table~\ref{tab:example} & \code{38\_known\_answers\_scale/2b/scores.csv} \\
+Table~\ref{tab:quarters}, Figure~\ref{fig:margin}, Table~\ref{tab:gain}, Figure~\ref{fig:spread} & \code{39\_prediction\_test/} (\code{refusal.csv}, \code{known.csv}) \\
+Checks made after the fact in Sections~\ref{sec:steep} and~\ref{sec:size} & \code{PLAN.md}, planner's note of 29 December on WP38 and WP39 \\
+Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33\_null\_models/} \\
+Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} \\
+Number against name questions, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
+Refusal flips by model size & \code{39\_prediction\_test/}, \code{29\_size\_ladder/} \\
+Few directions & \code{06f\_accessible\_subspace/}, \code{06l\_alignment\_and\_spread/} \\
+Added sentences and passages & \code{27\_coherent\_perturbations/} \\
+Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
+Literature search & \code{12\_literature/addendum\_2026-12-29.md} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The longer account of refusal in Gemma 2B, with its mechanism, is \code{main.tex} in this repository.
+
+\begin{thebibliography}{99}
+\bibitem{gemma2} Gemma Team, Google DeepMind, ``Gemma 2: Improving open language models at a practical size,'' arXiv:2408.00118 (2024).
+\bibitem{qwen} Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115 (2024).
+\bibitem{yellin} R.~Yellin Bergovoy, Y.~David and D.~Gower, ``Rate, class, and the missing conserved quantity in language models: contraction, metastability and a measured memory horizon,'' arXiv:2612.07486 (2026).
+\bibitem{labiosa} N.~Labiosa, D.~Buff, E.~Nayak and E.~Donno, ``Sensitivity, Causality, and Repair Dissociate: A Layer-Wise Analysis of Perturbation Robustness and Its Scaling,'' arXiv:2608.03842 (2026).
+\bibitem{liuchu} Y.~Liu and C.~Chu, ``Understanding the Prompt Sensitivity,'' arXiv:2604.18389 (2026).
+\bibitem{han} S.-T.~Han, R.~Rizk and K.~Santosh, ``Fragile Reasoning: A Mechanistic Analysis of LLM Sensitivity to Meaning-Preserving Perturbations,'' arXiv:2604.01639 (2026).
+\bibitem{datta} Datta, Kumar, Barnes and Fletcher, ``A Geometrical Approach to Finding Difficult Examples in Language,'' TAG workshop at ICML 2022, PMLR 196; arXiv:2010.07212.
+\bibitem{semgrad} Li, Lv, Li, Zhang and Liu, ``SemGrad,'' ICML 2026, arXiv:2605.04638.
+\bibitem{wen} Wen et al., ``Uncertainty Localization in LLM Reasoning via Embedding Perturbations,'' arXiv:2602.02427 (2026).
+\bibitem{mishra} Mishra, Sharma and Kumar, ``Confidence Without Cause,'' arXiv:2611.19403 (2026).
+\end{thebibliography}
+
+\end{document}

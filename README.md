@@ -12,9 +12,10 @@ LaTeX draft: "Why does rewording flip a refusal? A perturbation analysis of Gemm
   ```
 
 - `dictionaries.tex`: a separate note with the feature-dictionary work (what the ten heads read in sparse-autoencoder features, and the fidelity of the dictionaries at the template positions). That work is set aside for the current project. On 5 December 2026 its text was taken out of `main.tex` (then Section 3.9) and `appendix.tex` (then Appendix H), with cross-references adapted and no number changed. The note stands alone: it restates what it needs from the main draft and has its own references. Its two figures are `figures/feature_dose_curve.png` and `figures/dict_by_position.png`.
-- `main.pdf`, `dictionaries.pdf`: the compiled draft and note, committed for convenience.
+- `rewording_status.tex`: a stand-alone status report (29 December 2026) on what rewording does to a chat model's answer, for refusal and for known answers, with what is still open. It is not a paper draft. Its figures are `figures/rewording_*.png`, drawn like the others by `figures/src/make_rewording_*_figure.py`.
+- `main.pdf`, `dictionaries.pdf`, `rewording_status.pdf`: the compiled documents, committed for convenience.
 
-Build with `latexmk -pdf main.tex` and `latexmk -pdf dictionaries.tex`.
+Build with `latexmk -pdf main.tex`, `latexmk -pdf dictionaries.tex` and `latexmk -pdf rewording_status.tex`.
 
 ## How the draft is organized
 
