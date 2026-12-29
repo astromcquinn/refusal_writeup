@@ -143,7 +143,7 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 
 \begin{itemize}
 \item \textbf{It shrinks in all eight chat models,} to 0.42 to 0.66 of its starting size (Figure~\ref{fig:growth}a). There is no trend among the six Qwen sizes.
-\item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted.
+\item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted. A purely linear random network would keep the ratio near 1. Small random networks (four seeds, exploratory) suggest where the growth comes from: attention spreads a changed token to later tokens, and the gated MLPs, which multiply two functions of the state, amplify the small differences that arrive. With random weights the ratio was 1.1 to 2.9; with the MLPs made linear it was 0.6 to 1.2, and without attention 1.0.
 \item \textbf{Chat tuning matters in Gemma 2B} (0.90 before it, 0.42 after) and not in Qwen 1.5B.
 \item \textbf{Punctuation edits are the exception.} They grow 1.6 times in base Gemma 2B, and are not reduced in the Qwen 1.5B chat model (0.99).
 \item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings the median goes from 3\% of the state to 18\%, and it grows in nearly every pair. The pairs differ widely: at the last layer the middle 95\% run from 7\% to 45\%. Punctuation edits barely grow (1.8\% to 2.2\%, larger at the end in 62\% of the pairs). That token is the same in both prompts, so all of its difference has been read in from earlier ones. The fall in the last layers is not a removal: from layer 22 to 25 the difference still grows (152 to 218), but the state grows faster (556 to 1,217). Compared with the difference between two unrelated prompts, a rephrasing loses weight between about layers 6 and 13 (from 0.58 to 0.39) and then stays level (0.37 at the end); a punctuation edit goes from 0.14 to 0.04 and stays there. This comparison was made after the fact. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
@@ -297,6 +297,7 @@ Table~\ref{tab:example} & \code{38\_known\_answers\_scale/2b/scores.csv} \\
 Table~\ref{tab:quarters}, Figure~\ref{fig:margin}, Table~\ref{tab:gain}, Figure~\ref{fig:spread} & \code{39\_prediction\_test/} (\code{refusal.csv}, \code{known.csv}) \\
 Checks made after the fact in Sections~\ref{sec:steep} and~\ref{sec:size} & \code{PLAN.md}, planner's note of 29 December on WP38 and WP39 \\
 Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33\_null\_models/} \\
+Growth in random networks & \code{33b\_random\_network\_growth/} \\
 Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} (\code{last\_token\_spread.json}, \code{last\_token\_growth.json}) \\
 Number against name questions, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
 Refusal flips by model size & \code{39\_prediction\_test/}, \code{29\_size\_ladder/} \\
@@ -304,7 +305,7 @@ Few directions & \code{06f\_accessible\_subspace/}, \code{06l\_alignment\_and\_s
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
-First look at wording against content Literature search &  \code{45a\_wording\_against\_meaning\_first\_look/} \\
+First look at wording against content & \code{45a\_wording\_against\_meaning\_first\_look/} \\
 Literature search & \code{12\_literature/addendum\_2026-12-29.md} \\
 \bottomrule
 \end{tabular}
