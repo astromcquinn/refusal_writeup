@@ -137,7 +137,7 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{rewording_growth.png}
-\caption{Size of the difference between two wordings relative to the state, refusal prompts. (a) Over the whole prompt, last layer over embedding; below 1 it has shrunk. Bars are 95\% intervals (none was computed for Gemma 9B). (b) At the last token of Gemma 2B, by layer and kind of rewording.}
+\caption{Size of the difference between the internal states of two wordings, relative to the state. The inputs are the refusal prompts, but the model's reply is not used, so untrained models, which cannot refuse, can be measured in the same way. (a) Over the whole prompt, last layer over embedding; below 1 it has shrunk. Points are medians over pairs, and bars are 95\% intervals of the median (none was computed for Gemma 9B). (b) At the last token of Gemma 2B, by layer and kind of rewording: medians over pairs. For punctuation edits and full rephrasings the shading shows the middle 68\% and 95\% of the pairs, the 1 and 2$\sigma$ ranges of a normal distribution.}
 \label{fig:growth}
 \end{figure}
 
@@ -146,8 +146,8 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted.
 \item \textbf{Chat tuning matters in Gemma 2B} (0.90 before it, 0.42 after) and not in Qwen 1.5B.
 \item \textbf{Punctuation edits are the exception.} They grow 1.6 times in base Gemma 2B, and are not reduced in the Qwen 1.5B chat model (0.99).
-\item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings it goes from 3\% of the state to 18\%. That token is the same in both prompts, so all of its difference has been read in from earlier ones. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
-\item \textbf{Part of the shrinking is dilution.} In Gemma 2B the difference itself grows 5 times, but the state grows 12 times. How much is cancelled and how much is only diluted has not been measured.
+\item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings the median goes from 3\% of the state to 18\%, and it grows in nearly every pair. The pairs differ widely: at the last layer the middle 95\% run from 7\% to 45\%. Punctuation edits barely grow (1.8\% to 2.2\%, larger at the end in 62\% of the pairs). That token is the same in both prompts, so all of its difference has been read in from earlier ones. The fall in the last layers is not a removal: from layer 22 to 25 the difference still grows (152 to 218), but the state grows faster (556 to 1,217). Compared with the difference between two unrelated prompts, a rephrasing loses weight between about layers 6 and 13 (from 0.58 to 0.39) and then stays level (0.37 at the end); a punctuation edit goes from 0.14 to 0.04 and stays there. This comparison was made after the fact. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
+\item \textbf{Part of the shrinking is dilution.} In Gemma 2B the length of the difference, $\nrm{\Delta h}$ over all tokens of the prompt, grows 5 times from the embedding to the last layer, but the length of the state, $\nrm{h}$, grows 12 times. How much is cancelled and how much is only diluted has not been measured.
 \end{itemize}
 
 For known answers the growth of a real rewording has not been measured. What is known is indirect: in three of four models, random noise is amplified little more on the more fragile kind of question than on the sturdier one (Section~\ref{sec:steep}).
@@ -247,7 +247,7 @@ Wordings on the minority side, smaller to larger & 5.6\% to 1.4\% & 5.8\% to 2.5
 \label{sec:limits}
 
 \begin{itemize}
-\item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome.
+\item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome. Asking Gemma 2B for a Yes or No instead was tried in two forms and did worse: it separates refused from answered prompts with a ranking probability of 0.82 and 0.78, against 0.95 for ``I''. The added instruction changes the behaviour itself: with the second form, 64 of 110 prompts that are normally refused were answered.
 \item \textbf{Two model families,} and short prompts.
 \item \textbf{Prompts made or chosen here.} The refusal prompts were selected on Gemma 2B. No standard benchmark has been tested yet.
 \item \textbf{Prediction is not cause.} Steepness predicts the spread; it was not changed to see whether the spread follows.
@@ -297,12 +297,13 @@ Table~\ref{tab:example} & \code{38\_known\_answers\_scale/2b/scores.csv} \\
 Table~\ref{tab:quarters}, Figure~\ref{fig:margin}, Table~\ref{tab:gain}, Figure~\ref{fig:spread} & \code{39\_prediction\_test/} (\code{refusal.csv}, \code{known.csv}) \\
 Checks made after the fact in Sections~\ref{sec:steep} and~\ref{sec:size} & \code{PLAN.md}, planner's note of 29 December on WP38 and WP39 \\
 Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33\_null\_models/} \\
-Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} \\
+Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} (\code{last\_token\_spread.json}, \code{last\_token\_growth.json}) \\
 Number against name questions, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
 Refusal flips by model size & \code{39\_prediction\_test/}, \code{29\_size\_ladder/} \\
 Few directions & \code{06f\_accessible\_subspace/}, \code{06l\_alignment\_and\_spread/} \\
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
+One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
 Literature search & \code{12\_literature/addendum\_2026-12-29.md} \\
 \bottomrule
 \end{tabular}
