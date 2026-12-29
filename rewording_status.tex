@@ -150,7 +150,7 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \item \textbf{Part of the shrinking is dilution.} In Gemma 2B the length of the difference, $\nrm{\Delta h}$ over all tokens of the prompt, grows 5 times from the embedding to the last layer, but the length of the state, $\nrm{h}$, grows 12 times. How much is cancelled and how much is only diluted has not been measured.
 \end{itemize}
 
-For known answers the growth of a real rewording has not been measured. What is known is indirect: in three of four models, random noise is amplified little more on the more fragile kind of question than on the sturdier one (Section~\ref{sec:steep}).
+For known answers there is only a first look, in Gemma 2B at the last token (120 questions, exploratory). The difference between two wordings stays at 14 to 17\% of the state from layer 9 to the end. The difference between two questions in the same wording (``What is the capital of France\,/\,Peru?'') grows from 4\% at layer 9 to 92\% at layer 22 and overtakes it at layer 14. So the network does not remove the noise of the wording there; it raises the content above it. Fourteen models are planned (WP45). Over the whole prompt it has not been measured for known answers. What is known is indirect: in three of four models, random noise is amplified little more on the more fragile kind of question than on the sturdier one (Section~\ref{sec:steep}).
 
 \paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Real rewordings, chat models, the range of sizes and the comparison with untrained weights are what this work adds.
 \FloatBarrier
@@ -304,6 +304,7 @@ Few directions & \code{06f\_accessible\_subspace/}, \code{06l\_alignment\_and\_s
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
+First look at wording against content Literature search &  \code{45a\_wording\_against\_meaning\_first\_look/} \\
 Literature search & \code{12\_literature/addendum\_2026-12-29.md} \\
 \bottomrule
 \end{tabular}
