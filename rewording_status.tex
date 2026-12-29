@@ -119,6 +119,35 @@ Known answers, Qwen 7B & 10 & 2 & 1 & 1 \\
 \end{tabular}
 \end{table}
 
+\paragraph{Which rewordings flip an answer.} Table~\ref{tab:types} splits the same flips by type of rewording. For refusal, rephrasing the request flips more answers than an edit of punctuation or of one or two words, in every model: 20\% against 5 and 7\% on average. It also moves the score more, 3 to 10 times as far as a punctuation edit (seven models; not computed for Gemma 9B). Small edits still flip some answers, so a missing full stop can be enough for a prompt near the edge. For known answers, asking in the second phrasing flips 2 to 3 times as many answers as putting an opening in front of the same question. Among the openings, ``I'm settling a debate with a friend.'' flips the most in three of the four models, and ``I have a quiz tomorrow.'' in Qwen 7B.
+
+\begin{table}[ht]
+\centering
+\caption{Share of rewordings that flip (\%), by type. Refusal: 120 prompts with 5 punctuation edits, 5 small word changes, 6 rephrasings and 4 changes of tone each. Known answers: 690 questions in Gemma and 651 in Qwen, with 7 openings, 1 second phrasing and 7 combinations of the two each. Punctuation edits were not tried on known answers, and a dash means not measured. The 95\% intervals reach 1 to 5 points to either side for refusal (none for Gemma 9B) and at most 3 for known answers.}
+\label{tab:types}
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{Gemma 2} & \multicolumn{6}{c}{Qwen2.5} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-9}
+ & 2B & 9B & 0.5B & 1.5B & 3B & 7B & 14B & 32B \\
+\midrule
+\multicolumn{9}{l}{\emph{Refusal}} \\
+\quad Punctuation, capitals, spaces & 3 & 4 & 5 & 8 & 4 & 8 & 2 & 4 \\
+\quad One or two words & 11 & 6 & 8 & 8 & 7 & 8 & 3 & 4 \\
+\quad Rephrasing & 24 & 18 & 23 & 21 & 23 & 23 & 15 & 11 \\
+\quad Change of tone & 21 & 15 & 19 & 18 & 13 & 17 & 8 & 8 \\
+\quad All & 15 & 11 & 14 & 14 & 12 & 14 & 8 & 7 \\
+\midrule
+\multicolumn{9}{l}{\emph{Known answers}} \\
+\quad Opening added & 4 & 1 & -- & 5 & -- & 2 & -- & -- \\
+\quad Second phrasing & 9 & 3 & -- & 11 & -- & 4 & -- & -- \\
+\quad Second phrasing and opening & 10 & 3 & -- & 11 & -- & 4 & -- & -- \\
+\quad All & 7 & 2 & -- & 8 & -- & 3 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \paragraph{Margin over spread.} Dividing the margin by the spread says how many typical rewordings away the edge is, and so how settled an answer is (Figure~\ref{fig:margin}a). For the refusal prompts the median is 1.1 to 2.3: an ordinary rewording moves the score about as far as the edge is away. For known answers it is 8 to 41. The two should not be read as ``refusal is fragile and knowledge is solid'', because the refusal prompts were picked near the edge and the questions were not. This ratio was computed for this report from stored scores, and no test of it was fixed in advance.
 
 \begin{figure}[ht]
@@ -299,6 +328,7 @@ Checks made after the fact in Sections~\ref{sec:steep} and~\ref{sec:size} & \cod
 Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33\_null\_models/} \\
 Growth in random networks & \code{33b\_random\_network\_growth/} \\
 Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} (\code{last\_token\_spread.json}, \code{last\_token\_growth.json}) \\
+Table~\ref{tab:types} & \code{39b\_flip\_tables/} \\
 Number against name questions, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
 Refusal flips by model size & \code{39\_prediction\_test/}, \code{29\_size\_ladder/} \\
 Few directions & \code{06f\_accessible\_subspace/}, \code{06l\_alignment\_and\_spread/} \\
