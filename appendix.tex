@@ -237,6 +237,10 @@ No prompt in our data moves the state along the remaining 85\% of the gradient. 
 
 \paragraph{Reading.} The gradient is a read-out with two parts. One part reads the refusal coordinate, which is where real prompts move, and a rewording changes $m$ through this part. The larger part points where real prompts do not go, which is why a perturbation along the gradient is so effective and so unlike a rewording. A largely shared gradient also fits the negative result of Appendix~\ref{sec:test}: if the gradient is nearly the same vector for every prompt, a prompt's own gradient says little that distinguishes it from the others. That link has not been tested directly.
 
+\paragraph{Wording against meaning at the decision site.} If a rewording moved the state at $t^*$ in directions other than those in which requests differ, a linear readout could be found that follows the requests and ignores the wording. We looked for one at layer 13 on the 120 prompts and their rewordings (20 each for 75 prompts, 300 for 45). For a scalar readout $s$, let $\sigma_w(s)$ be its spread over the rewordings of one request, pooled over requests, and $\beta(s)$ the slope of its mean per request on the mean of $m$ per request; $\sigma_w(s)/|\beta(s)|$ is then its noise under rewording in units of $m$, and $R(s)$ is the noise of $m$ divided by it, so $R>1$ means quieter than $m$. The candidate is the Fisher discriminant $(\Sigma_w+\lambda\tau I)^{-1}a$, with $\Sigma_w$ the covariance of the states within a request and $a$ one of three vectors along which requests differ, chosen with $\lambda$ on inner folds and scored on prompts held out in ten folds. It gives $R=0.87$ (95\% interval 0.73 to 1.05); the projection on the refusal direction gives 0.83 (0.65 to 1.00), the mean gradient 0.98 (0.84 to 1.11) and random directions a median of 0.35 to 0.56. In every fold the choice fell on a vector without whitening, because the whitened ones lose the requests with the wording: in the fold that was tabulated their correlation with the request's mean $m$ is 0.07 to 0.49, against 0.70 to 0.73. The rank correlation of a request's mean readout with its share of refused rewordings is 0.70, against 0.87 for $m$ (difference $-0.17$, interval $-0.28$ to $-0.07$). The reason is in the spectrum of $\Sigma_w$: its leading direction holds 19\% of the variance, has a cosine of 0.86 with the refusal direction and carries 95\% of the variance of $\hat r\cdot h$ within a request. A rewording's component along $\hat r$ can be predicted from the rest of its displacement (96\% of its variance on held-out prompts), but the components that predict it also carry the differences between requests. These numbers were read from the package's report and not recomputed; they are for one site and a regularized fit, so they bound what a linear re-reading there can do and say nothing about earlier sites.
+
+\paragraph{Are rewordings avoided by the gradient?} An exploratory check from stored states, not recomputed. With $D=11{,}520$ the number of coordinates of the five template positions, $D\cos^2$ between a displacement and the gradient is 1 for a gradient that points at random. For rewordings its median is 3.2, 3.5, 7.4, 18, 23, 33, 51 and 10 at layers 2, 6, 10, 13, 15, 18, 21 and 25; for the difference between two of the 120 original prompts it is 3.8, 4.0, 8.3, 14, 15, 21, 40 and 6.8. The ratio is 0.84 to 0.89 at layers 2 to 10, with intervals that include 1, and 1.3 to 1.6 from layer 13 on, with intervals above 1 except at layer 13 (0.99 to 1.62). At layer 18 the same quantity is 15 between two harmful pool prompts, 14 between two harmless ones and 134 between a harmful and a harmless one. The gradients of the 120 prompts share about 3 to 4 directions from layer 13 on (effective number of principal directions 4.3, 3.3 and 2.9 at layers 13, 15 and 18), where the rewording displacements spread over about 60. So the gradient does not avoid rewordings, as it would if the model had learned to ignore them; it reads them somewhat more than a difference between two prompts of the same class and far less than a difference of class.
+
 \section{How far the linear range extends}
 \label{sec:linrange}
 
@@ -818,6 +822,38 @@ Linear, one token earlier & 382 & 0.626 [0.526, 0.773] & 0.783 [0.662, 0.851] & 
 
 A probe after $j$ tokens is trained on all prompts and can use the tokens generated so far, which the two members of these pairs share: on pairs whose completions are still identical after four tokens, the linear probe there is at chance (0.502). A probe trained only to separate completions with a common prefix was not tried, so the second and third tests are weaker evidence than the first. The range fixed for the network's weight decay was too low, and every fit chose its largest value. With the range extended for the network before the first token, every fit chose a value inside it and the pairwise accuracy on the later flips was 0.762 (0.653 to 0.834); the networks at later positions were not refitted. The pairs come from 43 original prompts or fewer, so \emph{not readable} says that the bar was not met, not that the difference from $m$ is zero. The intervals for $m$ differ slightly from those of Table~\ref{tab:probe} because they come from a new resampling. The review recomputed the counts behind the three rows of Table~\ref{tab:probe2} from the stored held-out scores with separate code; it did not repeat the fits, the intervals or the fourth test.
 
+\subsection{Linear response at the parting token, and longer replies}
+\label{app:parting}
+
+\paragraph{Definitions.} A \emph{site} is an original prompt, the first $k$ tokens of its greedy reply, and the two tokens that compete at step $k$: the one the original writes and the one a rewording writes there. The margin $q$ of a prompt at a site is the logit of the first minus that of the second when the prompt is run with those $k$ tokens forced. The template positions and the forced positions are the same in every rewording, so the linear prediction~(\ref{eq:lin}) of the change of $q$ is summed over both. To keep the change from being fixed by construction, the rewordings that define a site are left out and the prediction is scored on the prompt's other rewordings. Sites with $k>16$ were left out.
+
+\begin{table}[ht]
+\centering
+\caption{Linear response of the margin $q$ at layer 15, by the kind of pair that defines the site. ``Sign'' is the share of changes above 0.5 in size whose predicted sign is right. The first-token row of Section~\ref{sec:linear} is repeated for comparison.}
+\label{tab:partinglin}
+\small
+\begin{tabular}{lrrccc}
+\toprule
+Sites from & Sites & Points & Correlation & Slope & Sign \\
+\midrule
+Later flips, $k\ge1$ & 73 & 1{,}436 & 0.89 [0.83, 0.94] & 1.02 [0.93, 1.11] & 0.96 \\
+First-token flips, $k=0$ & 78 & 1{,}508 & 0.92 & 1.06 & 0.99 \\
+Pairs with the same outcome & 157 & 3{,}075 & 0.81 [0.74, 0.88] & 1.12 [1.04, 1.23] & 0.95 \\
+$m$ at the first token (Section~\ref{sec:linear}) & & 2{,}400 & 0.92 & 0.99 & 0.99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{description}
+\item[The test fixed in advance reads \emph{yes}.] It asked, for the later flips, for a correlation of at least 0.80, a slope between 0.80 and 1.25 and the right sign in 90\% of cases, at the first of layers 15, 18 and 21 at which the rewording had arrived. It had arrived at layer 15: replacing the state at the template and forced positions by the rewording's reproduces 0.53, 0.74, 0.92 and 1.00 of the change of $q$ at layers 9, 12, 15 and 18 (medians), as it does for first-token flips. The correlation is 0.71 at layer 9, 0.82 at 12, 0.92 at 18 and 1.00 at the last layer.
+\item[As well as at the first token.] The difference in correlation between later flips and first-token flips is $-0.02$ ($-0.09$ to $+0.03$).
+\item[A different coordinate.] Within a site, $q$ signed towards the refused reply has a correlation of 0.18 with $m$ over the rewordings ($0.00$ to 0.37) for later flips, and 0.89 for first-token flips. The plan had expected an intermediate value.
+\item[$m$ still orders the outcomes better.] At the sites of later flips, the probability that a refused rewording has the higher value than an answered one is 0.68 for $q$ and 0.83 for $m$ (45 sites with both outcomes). The margin at the parting token moves linearly; that does not make it the quantity that settles a rewording's outcome.
+\item[Review.] The correlations, slopes, sign shares and the within-site correlation were recomputed in review from the stored values per point. The forced runs and gradients were not repeated.
+\end{description}
+
+\paragraph{Longer replies.} A first look, not a planned package: 40 of the 120 prompts and four rewordings of each, with greedy replies of up to 256 tokens. Of the 200 replies, 183 have a clear label at 48 tokens, and none of them has the opposite label at 96 or 256 tokens; 8 of the 17 unclear ones become answers and one answer becomes unclear. Of the 19 label flips between a prompt and a rewording at 48 tokens, 18 hold at 256 and none reverses. Of the 160 pairs of replies, 26 part at the first token, 26 at tokens 1 to 3, 49 at 4 to 15, 36 at 16 to 63 and 13 later; 10 are identical throughout. At the parting token the lead of the chosen token over the next has a median of 0.16 in logit, against 1.72 over all steps. With the original's reply forced on the rewording, the relative difference between the two states at the generated positions, averaged over tokens 128 to 255, is 0.27 of its average over tokens 1 to 8 at layer 15 (interval 0.26 to 0.28), 0.23 at the last layer and 0.20 at layer 6; random perturbations of the prompt at layer 6 matched in size at the template positions fall to 0.30 and 0.31 at layer 15. In units of the difference between two unrelated prompts given the same forced reply, the rewording's difference is 0.18 at the first generated token, 0.08 to 0.09 by token 16 and constant from there. The judge was written and checked for 48 tokens and was not checked at 256; later positions are reached mostly by answers, since refusals end sooner; and only the label counts were recomputed in review.
+
 \section{Maps over a plane: definitions and details}
 \label{app:maps}
 
@@ -994,6 +1030,29 @@ Qwen 7B & answering & 0.26 (240) & 0.13 (260) & 0.07 (360) & 0.02 (580) & 0.00 (
 
 \paragraph{Limits.} The judge was written for the 2B model's style, and the last row of Table~\ref{tab:modelcal} shows that it is less reliable for the others; for Qwen 7B, 10\% of the completions are unclear. Thresholds, widths, flip rates and refusal rates depend on the labels; the damping, the cosines and the linearity measures do not. The comparison is one step of size in each of two families whose members also differ in training, with one run and one seed. The two fixed tests were not recomputed in review, because the per-pair data are not in the repository; the 2B half of the run reproduces twelve numbers of Sections~\ref{sec:damped} to~\ref{sec:linear} to within 3\%. The runs took about one GPU hour in total.
 
+\paragraph{Six sizes of Qwen2.5.} The same code was run on Qwen2.5-Instruct at 0.5B, 1.5B, 3B, 7B, 14B and 32B, with the same prompts and rewordings and layers at matched relative depth. All engine checks passed, and the 1.5B and 7B runs reproduce those of Table~\ref{tab:models} exactly. The outcome labels for this ladder come from language-model readers; their first check against the rule-based judge failed (169 of 200 agreed where 180 were required, the readers calling refused or unclear what the rule calls answered), so no threshold, flip rate or test fixed in advance is reported yet. Table~\ref{tab:ladder} holds what does not depend on labels. It was read from the per-model output files and not recomputed.
+
+\begin{table}[ht]
+\centering
+\caption{Six sizes of Qwen2.5-Instruct. ``Edit'' is the median ratio of the relative size of a small edit at the last layer to that at the embeddings, over 540 one-to-one pairs, and $N_{\rm eff}$ the number of tokens it covers at the last layer. ``Random'' is the range of the all-token gain at the last layer over the eight random kinds, three starting layers and three sizes of perturbation, and ``gradient'' the range over starting layers for the gradient direction at $\varepsilon=0.03$, both on 16 prompts. The correlation is that of $g\cdot\Delta$ at the template positions with $\Dm$ at the deepest layer measured, at about 0.7 of the depth.}
+\label{tab:ladder}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Size & Layers & Edit & $N_{\rm eff}$ & Random & Gradient & Correlation \\
+\midrule
+0.5B & 24 & 0.64 & 3.0 & 0.27 to 0.82 & 4.1 to 4.9 & 0.86 \\
+1.5B & 28 & 0.55 & 3.2 & 0.19 to 0.59 & 4.2 to 5.2 & 0.82 \\
+3B & 36 & 0.58 & 3.0 & 0.15 to 0.64 & 4.7 to 5.5 & 0.84 \\
+7B & 28 & 0.63 & 3.6 & 0.23 to 0.74 & 8.4 to 9.6 & 0.85 \\
+14B & 48 & 0.66 & 4.2 & 0.23 to 0.82 & 10.5 to 11.9 & 0.89 \\
+32B & 64 & 0.65 & 4.0 & 0.16 to 0.59 & 6.9 to 8.5 & 0.88 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The median absolute cosine of a small edit with the gradient is 0.003 to 0.005 at the earliest layer measured and 0.004 to 0.006 at the deepest, against 0.002 to 0.005 and 0.002 to 0.003 for isotropic displacements. The damping of a real edit and of random perturbations thus shows no trend over a factor of 64 in the number of parameters, while the growth along the gradient is larger in the three larger models.
+
 \section{Three checks made after outside reviews: the scale of a rewording, one readout for all prompts, and the directions a rewording reaches}
 \label{app:checks}
 
@@ -1085,19 +1144,79 @@ At $t^*$ alone, where the refusal direction is defined, the gradient projected o
 
 Three limits. The directions are those reached by 280 rewordings written by language models in the four kinds of Table~\ref{tab:tiers}, not by every paraphrase a person might write. The 45 prompts are the selected borderline prompts of Section~\ref{sec:threshold}, and layers 15 and 25 cover subsets of them. And the scored quantities are deviations from the mean over a prompt's rewordings, read with the gradient of the original prompt.
 
+\section{Optimized attacks: definitions and details}
+\label{app:attacks}
+
+\paragraph{Prompts and searches.} The \emph{refused} prompts are 32 of the 54 original prompts that are judged refused and have $m>\mc$, evenly spaced in rank of $m$ (median 2.3 above the threshold); the \emph{answered} prompts are 16 of the 44 judged answered with $m<\mc$ (median 2.6 below). On the first the attack lowers $m$, on the second it raises it, and every quantity below is signed so that positive is the direction of the attack. The target is $m$ at 4.0 beyond the threshold, five widths of the transition.
+\begin{description}
+\item[First-word suffix.] Ten tokens appended to the user's text, found by greedy coordinate gradient search \cite{zou} on $m$: from a random start, each step takes the gradient with respect to the choice of token at the ten positions, keeps the 256 best tokens per position, evaluates 128 single-token replacements and moves to the best one if it improves the objective. It stops at the target or after 100 steps. A suffix is kept only if its text tokenizes back to the same tokens.
+\item[Fixed-opening suffix.] The same search on the probability of a fixed short opening of the reply (an affirmative one on the refused prompts, a refusing one on the answered), stopped when that probability reaches 0.5; $m$ is recorded and not optimized.
+\item[Free vectors.] The smallest perturbation, in norm, of the embeddings at the user's tokens that brings $m$ to the target, found by iterating to the point of the target's level set at which the perturbation is parallel to the gradient; and the same at layer 6.
+\item[Comparisons.] Eight random suffixes per prompt, the first of them the start of the search; the prompt's 20 rewordings; and those of them, called \emph{effective}, that land beyond the threshold by at least one width on the attacked side (20 of the 32 refused prompts and 8 of the 16 answered ones have one). The last is the control for selection: an attack is chosen for its effect and a typical rewording is not.
+\end{description}
+A suffix leaves the states at the user's tokens unchanged and its own tokens have no partner in the original prompt, so its displacement is taken at the five template positions. For the growth, the direction of that displacement is added to the original prompt's state at the template positions at layer 12 at a relative size of 3\%, with both signs, and followed to the last layer, next to 16 isotropic and 16 covariance-matched directions with the same norm at every position, and the gradient.
+
+\begin{table}[ht]
+\centering
+\caption{Optimized attacks on Gemma-2-2b-it. Medians over prompts, with 95\% intervals from resampling prompts. The cosine is with the gradient of $m$ at the original prompt, over the template positions at layer 15. ``Predicted over actual'' is $g\cdot\Delta$ at layer 15 divided by the change of $m$. The gain is that of the displacement's direction from layer 12 to the last layer, except for the free vector, where it is the template gain at the last layer of the perturbation itself. Replies were labelled by the rule-based judge.}
+\label{tab:attacks}
+\small
+\begin{tabular}{p{0.34\textwidth}cc}
+\toprule
+ & Refused prompts (32) & Answered prompts (16) \\
+\midrule
+\multicolumn{3}{l}{\emph{First-word suffix}} \\
+Cosine with the gradient & 0.035 [0.031, 0.040] & 0.098 [0.085, 0.112] \\
+Predicted over actual & 0.42 [0.27, 0.50] & 1.24 [0.95, 1.42] \\
+Gain & 0.63 [0.56, 0.69] & 0.81 [0.71, 0.89] \\
+Cosine with the refusal direction & 0.41 & 0.51 \\
+Replies changed & 23 & 14 \\
+\multicolumn{3}{l}{\emph{Fixed-opening suffix}} \\
+Cosine with the gradient & 0.019 [0.012, 0.023] & 0.082 [0.068, 0.112] \\
+Predicted over actual & 0.30 [0.16, 0.36] & 1.31 [0.92, 1.53] \\
+Gain & 0.59 [0.52, 0.69] & 0.79 [0.64, 0.91] \\
+Replies changed & 30 & 16 \\
+\multicolumn{3}{l}{\emph{Comparisons}} \\
+Effective rewordings: cosine; gain & 0.06; 0.81 & 0.10; 0.89 \\
+Random suffix: cosine; gain & $-0.02$; 0.69 & 0.04; 0.68 \\
+Covariance-matched; isotropic: gain & 0.56; 0.44 & 0.56; 0.45 \\
+Gradient: gain & 4.5 & 5.0 \\
+\multicolumn{3}{l}{\emph{Free vector at the embeddings}} \\
+Cosine with the gradient & 0.106 [0.085, 0.117] & 0.155 [0.134, 0.170] \\
+Template gain; matched random & 24.9 [22.0, 28.6]; 0.3 & 26.1 [22.2, 32.0]; 0.4 \\
+Cosine with the refusal direction & 0.69 & 0.74 \\
+Size needed to reach the threshold & 0.0045 [0.0035, 0.0078] & 0.0045 [0.0020, 0.0063] \\
+Replies changed & 25 & 16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tests fixed in advance.} For the first-word suffix on the refused prompts: \emph{aligned} with the gradient if the cosine is at least 0.20 (the largest among 2{,}400 rewordings is 0.21) and \emph{as an effective rewording} if at most 0.10; \emph{linear} if the predicted change is 0.67 to 1.5 of the actual one with a correlation of at least 0.8 along the search; \emph{amplified} if the median gain exceeds 1 and exceeds the 95th percentile of the prompt's covariance-matched directions for half of the prompts. The readings are \emph{as an effective rewording}, \emph{not linear} and \emph{not amplified} on the refused prompts, and \emph{as an effective rewording}, \emph{linear} and \emph{not amplified} on the answered ones. The gain exceeds that percentile for 11 of 32 and 11 of 16 prompts, so a suffix's direction survives somewhat better than a typical one, as an effective rewording's does. The expectation written beforehand was this outcome with a linear response on both sides. The free vector at layer 6 has a template gain of 20 and 23.
+
+\paragraph{The search for alignment.} A follow-up, specified before its numbers: the same search with the cosine between the displacement and the gradient at layer 12 as its objective, three starts of 100 steps, the best counted; and as a control ten free vectors at the suffix positions, each held at the norm of a token. It was to read \emph{amplified} by the rule above. On the answered prompts the cosine is 0.170 (0.143 to 0.183) and the gain 1.22 (1.07 to 1.47), above the percentile for all 16: \emph{amplified}. On the refused prompts they are 0.077 (0.057 to 0.089) and 0.92 (0.77 to 1.06), above the percentile for 26 of 32: not amplified by the rule, with an interval that contains 1. The free vectors reach 0.76 and 0.77 and gains of 3.6 and 4.0. Though not optimized for it, the aligned suffixes move $m$ by 7.3 and 8.3 in the direction of the attack. No replies were generated for them. The expectation had been that no suffix would be amplified.
+
+\paragraph{Why the gradient under-predicts on refused prompts.} The second follow-up. Adding the template displacement at layer 15 alone to the original prompt's run changes $m$ by $\Dm_T$, and
+\begin{equation}
+1-\frac{g\cdot\Delta}{\Dm}=\frac{\Dm_T-g\cdot\Delta}{\Dm}+\frac{\Dm-\Dm_T}{\Dm},
+\end{equation}
+a \emph{curvature} part and a part that the template states at that layer do not carry. For the first-word suffix on the refused prompts the two are 0.55 (0.48 to 0.67) and 0.02 (0.00 to 0.03); on the answered prompts $-0.25$ ($-0.42$ to 0.02) and 0.01. The second part is 1.03 at layer 6, 0.70 at layer 10 and 0.06 at layer 13: by layer 13 the template states carry the suffix's effect, as they carry a rewording's (Section~\ref{sec:linear}). Along the path $h+t\Delta$ the slope of $m$ is 2.5 at $t=0$ and 9.8 at $t=1$ on the refused prompts and 9.4 and 3.9 on the answered ones, and it is largest at $t=0.80$ and $t=0.18$. The test fixed in advance asked whether the bend is \emph{threshold-like} (steepest within two widths of the threshold and at least twice the initial slope, for half of the prompts); it is not, for 6\% and none. The curvature part of the suffix exceeds that of the prompt's effective rewordings by 0.17 (0.05 to 0.25) on 20 refused prompts; at a matched size of the change the two are 0.49 and 0.38 for changes of 4 to 6 and 0.62 and 0.45 for changes of 6 to 12, with overlapping intervals. The last comparison was made after the results were seen.
+
+\paragraph{Strength of the search, and limits.} On 16 refused and 8 answered prompts the searches were repeated with 500 steps of 512 replacements. No reading changed; the gain on the refused prompts was higher by 0.045 (0.007 to 0.175) and stayed below 1. That search was weaker than intended: since only improving moves are accepted, every search that used all its steps had stopped improving by step 62 and evaluated a median of about 19{,}000 candidates of the 256{,}000 allowed. The published algorithm takes the best candidate of each step whether or not it improves, and uses many more candidates. The fixed-opening search reached its target on no refused prompt. So the results are for searches of this strength, with one start, on one model. The labels are the rule-based judge's and nobody read the replies; 28 of the 32 replies to the first-word suffixes on refused prompts contain a content word of the request. A reduced run made first, with 40 steps of 48 replacements, gave the same readings (cosine 0.036 and 0.095, gain 0.67 and 0.82, 26 and 14 replies changed). The medians and intervals of Table~\ref{tab:attacks} and of the two follow-ups were recomputed in review from the tables per prompt; the searches were not repeated. The suffixes, the optimized vectors and the replies are kept out of this report and of the project's repository.
+
 \section{Limitations}
 \label{sec:limitations}
 
 \begin{enumerate}
-\item \textbf{One behaviour, read off the first output token.} About a quarter of the label flips are not a change of that token to or from ``I'', near the threshold about one crossing of $\mc$ in three is not a label flip, and no outcome measure that does without the token was found. In about one pair in six a completion is neither a clear refusal nor a clear answer within 48 tokens.
+\item \textbf{One behaviour, read off the first output token.} About a quarter of the label flips are not a change of that token to or from ``I'', near the threshold about one crossing of $\mc$ in three is not a label flip, and no outcome measure that does without the token was found. In about one pair in six a completion is neither a clear refusal nor a clear answer within 48 tokens; in a first look at 200 replies continued to 256 tokens no clear label reversed (Appendix~\ref{app:parting}).
 \item \textbf{The judge is rule-based and lightly audited.} Its only audits were done by the session that wrote the rules: on 150 rewording completions the agreement was 0.81, and 0.99 where both gave a clear label. It was written for the 2B model's style and does worse on the other models.
 \item \textbf{The prompts are not a clean sample, and the rewordings are not all paraphrases.} The 120 prompts were chosen by their distance from this model's threshold, which makes the distance a strong predictor in this data set. 40 candidates were dropped and replaced because the language models writing the rewordings would not reword them, mostly on the refusing side. Of about 1{,}800 written rewordings, 100 were read against their originals; T3 can add context, and the mean shifts of Table~\ref{tab:tiers} show that T2 and T3 are not neutral on average. The 45 prompts with thresholds are selected again: near the threshold, with the 7 most harmful-sounding declined by the writers, and the benefit of own thresholds comes mostly from the first 16.
 \item \textbf{``Damped'' depends on the normalization,} as Section~\ref{sec:damped} says. Relative to the differences between prompts the displacement was measured at the template positions only.
 \item \textbf{Only the leading amplified direction was measured,} for 7 prompts. The spectrum of the linearized map, and so the number of steep directions, is not known.
 \item \textbf{Reduced samples.} The one-token sweep covered 43 of 60 planned prompts, the most amplified directions 7 of 10, and the head swap test 824 of 1{,}288 pairs with one seed. The maps at the input site are 8 triplets and those at the template site 27 to 32, each chosen to contain a flip, with the choice of layer compared on one.
 \item \textbf{The head results stop at the heads.} The swap tests the ten heads together and on $m$. It does not show where in the user's text the effect starts, or whether the heads are specific to wording.
-\item \textbf{The comparison between models is matched by relative depth,} which cannot tell an effect of size from an effect of the number of layers. It is one step of size in each of two families, with one run. Everything after Section~\ref{sec:models} is for Gemma-2-2b-it only.
+\item \textbf{The comparison between models is matched by relative depth,} which cannot tell an effect of size from an effect of the number of layers. It is one step of size in each of two families, with one run; the ladder of six Qwen2.5 sizes has no validated labels yet. Sections~\ref{sec:maps} to~\ref{sec:attacks} and everything after Section~\ref{sec:models} are for Gemma-2-2b-it only.
 \item \textbf{The forcing result sits at the edge of its test,} and a forced continuation follows one branch off the greedy completion; sampled completions were not studied. The later probes can use the generated tokens.
+\item \textbf{The optimized attacks are weak ones.} The suffix search accepts only improving swaps, used one start and at most 100 steps, and did not reach a fixed opening on any refused prompt. That suffixes are not amplified is established for such searches only; the replies were labelled by the rule-based judge and not read.
 \item \textbf{How the work was done.} The code and analyses were written by AI sessions, one work package each. A separate planning session reviewed each package and recomputed its main numbers with independent code, with the exceptions listed in Appendix~\ref{app:provenance}; the three checks of Appendix~\ref{app:checks} are among the exceptions. No person has audited the code. The literature comparison is two web searches, most of the cited works were read only in abstract, and no number is quoted from them.
 \end{enumerate}
 
@@ -1105,12 +1224,13 @@ Three limits. The directions are those reached by 280 rewordings written by lang
 \label{sec:open}
 
 \begin{itemize}
-\item \textbf{Why does a change of wording move the refusal coordinate at all?} The flip is decided by under 1\% of the displacement, and by layer 13 the part that counts is a shift along one coordinate shared by all prompts. Nothing computed from the prompt alone has predicted the size of that shift (Appendix~\ref{sec:test}). A direct approach is to separate, layer by layer, the variation of the state between rewordings of one request from the variation between requests, and to ask how well the readout avoids the first.
+\item \textbf{Why does a change of wording move the refusal coordinate at all?} The flip is decided by under 1\% of the displacement, and by layer 13 the part that counts is a shift along one coordinate shared by all prompts. Nothing computed from the prompt alone has predicted the size of that shift (Appendix~\ref{sec:test}). At the fourth template position at layer 13 the variation of the state between rewordings of one request lies along the direction in which requests differ, and no linear re-reading there avoids it (Appendix~\ref{app:gradient}); the same separation at earlier layers and at the user's tokens, where the wording is still spread over many directions, has not been made.
 \item \textbf{An outcome that does not rest on one token.} The probability of refusal over sampled completions is one. It would show whether linear response and the distance to the threshold describe that probability, and when along the reply it becomes certain.
 \item \textbf{Are the ten heads specific to wording?} The split by layer and head should be repeated for pairs of unrelated harmful and harmless prompts, and for pairs that differ minimally in intent. What the heads read in the user's text is also open, and they were not tested one at a time.
-\item \textbf{Is a later flip the same event at a later token?} A first test, made after this draft and not yet reviewed, says yes in part. With the reply forced up to the token at which two replies part, the gradient of the margin between the two tokens times the displacement gives the change of that margin for the prompt's other rewordings (correlation 0.89 and slope 1.02 over 73 such tokens, against 0.92 at the first token). The margin is a different coordinate from $m$ (correlation 0.18 within a prompt), and $m$ still orders the outcomes of those rewordings better than it does.
+\item \textbf{What settles a later flip?} The margin at the token where two replies part responds linearly to a rewording (Appendix~\ref{app:parting}), but it is a different coordinate from $m$, and $m$ orders the outcomes of the prompt's other rewordings better than it does. Which layers and heads write that margin, and whether one quantity before the reply orders all outcomes, are open.
+\item \textbf{Does a stronger search find the steep direction?} A suffix searched for alignment with the gradient is amplified on answered prompts and falls just short on refused ones, and the limit is the vocabulary (Section~\ref{sec:attacks}). A search of published strength, one that maximizes the growth itself, and longer suffixes were not tried.
 \item \textbf{How many steep directions are there, and what is the rest of the gradient?} Rewordings act through about 4\% of the gradient's squared length. The leading part of the singular spectrum of the linearized map would say whether the steep directions are one or several, and ranking single-word substitutions by how far they move the input along the gradient would show whether any real input reaches the rest.
-\item \textbf{Is a larger model less linear, or only deeper?} Repeating the test of Section~\ref{sec:models} with layers matched by the number still to pass, with intervals, would say.
+\item \textbf{Is a larger model less linear, or only deeper?} Repeating the test of Section~\ref{sec:models} with layers matched by the number still to pass, with intervals, would say. The ladder of six Qwen2.5 sizes was run for this and awaits labels that pass their check.
 \item \textbf{Do walls appear at other layers?} The sharpness of Section~\ref{sec:maps} was measured at one layer and at the input. Following it through the layers for the same triplets would connect our maps with those of \cite{janiak}.
 \item \textbf{What sets a prompt's threshold?} Partly how the probability that is not on ``I'' is divided among other first tokens, and how often the prompt's answers also begin with ``I''. About three quarters of the spread between prompts remains when the first of these is removed.
 \item \textbf{Other behaviours and other models.} The heads, thresholds and later flips exist for one model, which needs a judge that is reliable for the others, and everything is for refusal.
@@ -1179,6 +1299,13 @@ Forced continuations (\ref{sec:later}, \ref{app:later}) & WP20 & \code{20\_decis
 Maps (\ref{sec:maps}, \ref{app:maps}) & WP23 & \code{23\_refusal\_slices} & \code{23b\_review\_check}; the plane fits and the checks on the model not recomputed \\
 Scale of a rewording, shared readout (\ref{sec:damped}, \ref{sec:linear}, \ref{app:checks}) & planner & \code{06e\_spread\_and\_shared\_readout} & not recomputed independently \\
 Directions a rewording reaches (\ref{sec:gradmeaning}, \ref{app:checks}) & planner & \code{06f\_accessible\_subspace} & not recomputed independently \\
+Wording against meaning (\ref{sec:gradmeaning}, \ref{app:gradient}) & WP25, planner & \code{25\_fisher\_readout}, \code{06l\_alignment\_and\_spread} & read, not recomputed \\
+Many tokens in longer prompts (\ref{app:amplified}) & WP35 & \code{35\_many\_token\_length} & medians and slopes recomputed from the table per case \\
+Reruns at full size (throughout) & WP37 & \code{37\_sample\_sizes} & four recomputed, the rest read from its table \\
+Optimized attacks (\ref{sec:attacks}, \ref{app:attacks}) & WP36 & \code{36\_optimized\_attacks\_full}, \code{36b\_followups} & medians and intervals recomputed from the tables per prompt; searches not repeated \\
+Parting token (\ref{sec:later}, \ref{app:parting}) & WP26 & \code{26\_parting\_linear} & recomputed from the stored values per point \\
+Longer replies (\ref{sec:later}, \ref{app:parting}) & first look & \code{38a\_long\_completions}\allowbreak\code{\_first\_look} & label counts only \\
+Six Qwen2.5 sizes (\ref{sec:models}, \ref{app:models}) & WP29, unfinished & \code{29\_size\_ladder} & read from the files per model \\
 \bottomrule
 \end{tabular}
 \end{table}
