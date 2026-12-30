@@ -39,6 +39,8 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \item \textbf{Two findings from Gemma 2B were tested in the seven other models,} with criteria fixed in advance. That the original difference is erased holds in all seven (Section~\ref{sec:growth}). That the noise misses the gradient better for confident answers holds for benchmark questions in six and for clearly harmful requests in all seven, but for harmless requests in only three (Section~\ref{sec:directions}). The gain from width at late layers turns out to rest on the smallest model (Section~\ref{sec:size}). These numbers are from the run's own report; the planning session has not recomputed them yet.
 \item \textbf{An outside assessment of this report was checked point by point,} and the planning session added its own (Section~\ref{sec:review}). Four of its points change this record and are taken up below.
 \item \textbf{Four packages were specified and two checks started} in response (Section~\ref{sec:next}): erasure by entry layer, one family of rewordings for all three kinds of prompt, the same facts in three answer formats, and one Jacobian for all prompts.
+\item \textbf{Erasure by entry layer was run the same day} in eight models (Section~\ref{sec:growth}; the run's own report, not yet recomputed). An added difference is erased when it enters anywhere up to the middle of the network, and not from later layers. The difference that two wordings have by themselves is erased for benchmark questions only.
+\item \textbf{A package on the smallest change that flips a confident answer was specified} (Section~\ref{sec:next}). In Gemma 2B, to first order, an opening put before a known answer is seven times larger than that change.
 \end{itemize}
 
 \paragraph{The findings behind it.}
@@ -121,7 +123,7 @@ Finding & Refusal & Known answers & Benchmarks \\
 \midrule
 Noise does not grow over the whole prompt & 8 models, small edits & Gemma 2B and Qwen 32B & Gemma 2B and Qwen 32B \\
 This is learned in training & 3 architectures & not measured & not measured \\
-The original difference is mostly erased & 8 models, one entry layer & 8 models, one entry layer & 8 models, one entry layer \\
+The original difference is mostly erased, if it enters by the middle & 8 models, six entry layers & 8 models, six entry layers & 8 models, six entry layers \\
 Content gains on wording with depth, last token & 14 models & 14 models & 13 of 14 models \\
 \ldots\ and better so in larger models & no clear trend, 11 models & yes, 11 models & yes, 11 models \\
 Only special directions are amplified & 8 models & 8 models, but rewordings do not shrink in Qwen & as known answers \\
@@ -167,8 +169,10 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \item \textbf{The models learned to do this.} If the entries of the weight matrices are shuffled, nothing is erased: 0.98 to 1.00 is left (Gemma 2B, Qwen 1.5B and 7B, two shuffles each).
 \item \textbf{But the difference as a whole still grows,} 1 to 14 times, while the state grows 4 to 11 times. The layers respond to a difference by writing new ones in other directions. In both Gemma models a real edit ends at 0.36 to 0.51 of its size relative to the state. In the Qwen models it ends at 0.47 to 0.65 for refusal but at 0.84 to 1.38 for known answers and benchmarks: there the new differences make up for what was erased. So ``the network removes the noise'' is true of the original difference and not of the noise as a whole. Erased also does not mean forgotten: the wording may be kept in another form.
 \item \textbf{The gradient direction is not kept either} (Gemma 2B). It is neither erased nor reinforced (1.00 [0.84, 1.20] left). It grows because it sets off a large new difference, nearly all of it in other directions.
-\item \textbf{Layer 6 is an arbitrary choice, and little else has been tried.} In Gemma 2B a difference was also added at layers 2 and 10. Of a random one 0.06, 0.10 and 0.15 is left from layers 2, 6 and 10, and of a real edit 0.28, 0.40 and 0.48: less is erased the later it enters, with fewer layers left to do it. The size does not matter: at 1\%, 3\% and 10\% of the state the numbers for random differences agree to 0.01. No entry later than layer 10 has been tried, and the other models have one entry layer only.
-\item \textbf{Is it a response to something foreign?} All of this is for a difference that we add. Whether the same happens to the difference that two wordings have at a layer by themselves is not known. One hint that it does: at the last token, 0.18 to 0.34 of the difference between two full rewordings of a known answer is left from a middle layer to a late one (eight models, no criterion fixed). Both questions are in a package that is specified (Section~\ref{sec:next}).
+\item \textbf{Layer 6 is an arbitrary choice, and little else has been tried.} In Gemma 2B a difference was also added at layers 2 and 10. Of a random one 0.06, 0.10 and 0.15 is left from layers 2, 6 and 10, and of a real edit 0.28, 0.40 and 0.48: less is erased the later it enters, with fewer layers left to do it. The size does not matter: at 1\%, 3\% and 10\% of the state the numbers for random differences agree to 0.01. The package below extends this.
+\item \textbf{Erased from any entry up to the middle, in eight models} (six entry layers, matched to layers 2, 6, 10, 13, 18 and 21 of Gemma 2B; criteria fixed in advance; from the run's own report, not yet recomputed). Of a random difference less than half is left in at least five of the seven test models from each of the first four entries, for refusal, known answers and benchmarks alike. From the last two entries it is not erased in any model: from layer 18, 0.4 to 0.9 of an isotropic difference is left, and from layer 21, 0.8 to 1.1. This is not only for want of layers. Over the five blocks after it enters, a difference loses 0.11 to 0.14 a block from layer 13 and at most 0.04 from layer 21. Real edits, rescaled to 3\%, are erased from the first four entries on the two sets of questions, and from the first two on refusal prompts. Copies with shuffled weights erase nothing from an early or a middle entry.
+\item \textbf{The MLPs do most of it from layer 6, less clearly elsewhere:} on refusal prompts, two thirds or more of the removal in five of seven test models from layer 6, and in four from layers 2, 10 and 13.
+\item \textbf{Is it a response to something foreign?} All of this is for a difference that we add. Whether the same happens to the difference that two wordings have at a layer by themselves is not known. One hint that it does: at the last token, 0.18 to 0.34 of the difference between two full rewordings of a known answer is left from a middle layer to a late one (eight models, no criterion fixed). \item \textbf{The difference that two wordings have by themselves is erased for benchmark questions only} (same run). Put into a run in full, with nothing else added, less than half is left over all positions in five to seven test models for benchmarks from the first four entries, in one to three for known answers, and in none to two for refusal prompts (0.3 to 1.3 left). Three things could make the difference: these differences are larger (0.05 to 0.23 of the state against 0.03), they include the template positions, and the pairs differ between the sets. A tenfold larger added edit is erased about as much as a small one, so size is not the whole reason. At the last token alone, the difference between two wordings of a known answer is erased in all seven test models from the first four entries. So ``erased'' can be said of added differences entering by the middle, and of real ones only for benchmarks or at the last token. In Qwen, late blocks write along a real difference on refusal prompts and the last block removes part of it again.
 \end{itemize}
 
 \begin{table}[ht]
@@ -233,6 +237,8 @@ A change of the state matters for the answer only through its component along th
 \paragraph{Rewordings mostly miss them.} For refusal prompts in Gemma 2B, in the first layers the cosine between a small edit and the gradient is 0.003 to 0.004, against 0.002 to 0.003 for random vectors. The model itself then turns the edit somewhat towards the gradient (0.010 at layer 15), but it still acts through about 1\% of its length.
 
 \paragraph{Missing them is what protects the answer} (exploratory). Take each question's own noise and keep its size, but turn it onto the gradient. In the linear picture the score then moves further by one over the cosine. For known answers the median question would move by 6 to 24 times its margin, and for benchmark questions by 2 to 6 times, so at least 98\% of the questions could flip in each of the eight models. The real noise moves the median question by 4 to 58\% of its margin (above 20\% only in Qwen 0.5B). This stretches the linear estimate far beyond where it was tested, so it gives a scale and not a prediction. Nor does it show that the model steers the noise away: in thousands of dimensions almost any vector misses a given direction, and rewordings miss it somewhat less than random vectors do. Refusal prompts are left out here, because they were chosen near the boundary. No intervention stands behind this paragraph yet. The direct test splits each rewording's change of the state into the part along the gradient and the part across it, puts each into the model alone, and also puts in the whole change turned onto the gradient. The linear picture says that the part along the gradient gives the whole effect, the part across it gives none, and the turned one flips the answer. The part across the gradient is of interest by itself: since the gradient holds every first-order route to the score, whatever that part does is the nonlinear response (Section~\ref{sec:next}).
+
+\emph{How much room there is, to first order} (Gemma 2B, layer 21, exploratory). The smallest change of the state at the template tokens that brings the score to zero is, to first order, the margin over the length of the gradient: 2.6\% of the state for the median known answer and 3.8\% for a benchmark question. An opening put before a known answer changes that state by 19\%, which is 7.3 [6.6, 8.0] times more, and a second phrasing by 33\%, 13 times more. A rephrased benchmark question is 6.4 times more. A small edit of a benchmark question is only 1.7 [1.5, 1.8] times more (6\% of the state), so there the answer is protected by the size of the change as well as by its direction. Among the quarter of known answers nearest the edge the factor is 27, and among the farthest 4.5. A package that finds the true smallest change by iteration, puts the turned rewordings into the model, and searches for a suffix of tokens that does the same is specified for eight models (Section~\ref{sec:next}).
 
 \paragraph{For refusal, the sensitive direction is largely one and the same for all prompts.} The gradients of different refusal prompts are alike: their mean cosine at the last token is 0.47 at layer 15 and 0.82 at the last layer. On real prompts, they read the same coordinate as the known \emph{refusal direction} \cite{arditi}, the difference between the average states of harmful and harmless requests: the two projections correlate at 0.96. Removing that direction takes refusals of 100 harmful prompts from 96 to 0, and removing a random one leaves 88 to 98. A rewording flips a refusal by making the request look slightly more, or slightly less, like one to refuse.
 
@@ -636,7 +642,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 3.70 & 0.9\% \\
 \item \textbf{Width rests on six models of one family,} which differ in more than width, and at the late layers on the smallest of them. Curves by layer exist for Gemma 2B and Qwen 32B only.
 \item \textbf{The three sets do not share their rewordings} (Table~\ref{tab:rewordings}). A difference between refusal, known answers and benchmarks may be a difference between their rewordings.
 \item \textbf{No intervention behind the central claim.} That missing the gradient protects the answer is a linear estimate (Section~\ref{sec:directions}). Nothing was put into the model to test it.
-\item \textbf{One entry layer for erasure} outside Gemma 2B, and only differences that we added.
+\item \textbf{Erasure is established for differences that we add.} For the difference that two wordings have by themselves it holds for benchmark questions and, for known answers, at the last token; not for refusal prompts.
 \item \textbf{Alignment is measured against random gradients,} and the number of directions is a property of the set of prompts. Both depend on choices that a reader should be able to vary.
 \item \textbf{Checking so far.} The main numbers were recomputed by the planning session with separate code, from stored outputs, including those for known answers and benchmarks in Sections~\ref{sec:directions} and~\ref{sec:linear}. Not recomputed: few directions in the seven further models, the share of growth in Section~\ref{sec:linear}, and the first looks marked exploratory in Sections~\ref{sec:directions}, \ref{sec:linear} and~\ref{sec:size}. The results of 30 December in the seven other models (Tables~\ref{tab:surv} and~\ref{tab:clear}, width at equal confidence) are from the run's own report, which passed its checks against earlier stored numbers and recomputed two results with separate code; the planning session has not recomputed them. The model runs were not repeated. No person has reproduced them yet.
 \end{itemize}
@@ -680,7 +686,7 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 \begin{itemize}
 \item \textbf{``Wording'' is three things,} one for each set (Table~\ref{tab:rewordings}). A common family is being run.
 \item \textbf{The central claim has no intervention behind it.} A check that splits the noise along and across the gradient is next.
-\item \textbf{Erasure was shown from one layer, for added differences.} The package by entry layer covers both.
+\item \textbf{Erasure was shown from one layer, for added differences.} The package by entry layer has run: it holds from every entry up to the middle, and for real differences only in part (Section~\ref{sec:growth}).
 \item \textbf{Format and kind of prompt are confounded.} The same facts will be asked in three formats.
 \item \textbf{The alignment measure is delicate,} one output token is read, and no person has reproduced a result.
 \end{itemize}
@@ -690,23 +696,24 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 
 \begin{table}[ht]
 \centering
-\caption{Open work on 30 December. The first seven were added today.}
+\caption{Open work on 30 December. The first eight were added today.}
 \label{tab:next}
 \small
 \begin{tabular}{p{0.10\textwidth}p{0.55\textwidth}p{0.26\textwidth}}
 \toprule
 Package & Question & State \\
 \midrule
-WP52 & Is a difference erased wherever it enters, how soon, and is the difference that two wordings have by themselves erased too? Six entry layers, eight models & specified; cluster, 4 GPU hours \\
-WP53 & Do the contrasts between refusal, known answers and benchmarks remain when all three get the same 13 rewordings? Eight models & specified; cluster, 1.5 GPU hours \\
+WP54 & How much larger is a rewording than the smallest change that flips a confident answer, does it flip when turned onto that direction, and can a searched suffix of tokens reach it? Eight models; the suffix search in four & specified; cluster, 6 GPU hours \\
+WP52 & Is a difference erased wherever it enters, how soon, and is the difference that two wordings have by themselves erased too? Six entry layers, eight models & run; in Section~\ref{sec:growth}, not yet recomputed \\
+WP53 & Do the contrasts between refusal, known answers and benchmarks remain when all three get the same 13 rewordings? Eight models & running on the cluster \\
 WP50 & The same 240 facts as an open question, as four options and as true or false: do the number of directions, the alignment and the linearity follow the format? Eight models & being built; Gemma 2B here, then cluster \\
-WP51 & Does one Jacobian averaged over contexts, with the question's own readout, predict what a rewording does as well as the prompt's own gradient? Four models & specified; cluster, 2 GPU hours \\
+WP51 & Does one Jacobian averaged over contexts, with the question's own readout, predict what a rewording does as well as the prompt's own gradient? Four models & running on the cluster \\
 Check 48j & For known answers and benchmarks in Gemma 2B: does a noise covariance taken from other questions give a question's spread, and does a gradient taken in other questions' contexts predict its changes? & done; results in Section~\ref{sec:linear} \\
 Check 32e & The growth of the difference between two wordings, averaged over the tokens of the prompt instead of at the last one, so that it covers rephrasings & script written; Gemma 2B here \\
-Check 48k & Put the part of a rewording's change along the gradient, the part across it, and the whole turned onto the gradient into Gemma 2B, each alone & to be written; Gemma 2B here \\
-WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & specified; cluster \\
+Check 48k & Put the part of a rewording's change along the gradient, the part across it, and the whole turned onto the gradient into Gemma 2B, each alone & script written; Gemma 2B here \\
+WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & running on the cluster \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
-WP44 & How far can any wording move a known answer, and how does that change with size? & tried on Gemma 2B; full run waits for a check of the wordings \\
+WP44 & How far can any wording move a known answer, and how does that change with size? & tried on Gemma 2B; optional now that WP54 asks for the worst case directly \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -737,6 +744,7 @@ Growth in random networks & \code{33b\_random\_network\_growth/} \\
 Figure~\ref{fig:growth}b & \code{32\_growth\_literature/} \\
 Growth for known answers; gradients over few directions & \code{42\_what\_rewordings\_reach/} \\
 Erased differences, Table~\ref{tab:surv}; clear requests, Table~\ref{tab:clear}; width at equal confidence & \code{49\_clear\_and\_erased/}; for Gemma 2B also \code{30\_removed\_or\_diluted/}, \code{30b\_review\_check/} \\
+Erasure by entry layer & \code{52\_erasure\_by\_layer/} \\
 Figure~\ref{fig:content}, wording against content & \code{45\_wording\_against\_meaning/} \\
 Figure~\ref{fig:collective}, amplified directions & \code{09c\_overview\_figure/}, \code{48b\_growth\_by\_layer/}, \code{48e\_curves\_by\_layer/}, \code{48\_directions\_and\_linearity/}, \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Refusal direction & \code{03\_refusal\_direction/}, \code{06c\_gradient\_direction/} \\
