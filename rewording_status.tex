@@ -152,9 +152,9 @@ A change of the state matters for the answer only through its component along th
 
 \paragraph{Only special directions are amplified.} Figure~\ref{fig:collective}b--d follows perturbations of equal size, 3\% of the state, added at layer 6 of Gemma 2B. Random ones shrink, and so does one in the direction of a real rewording. One along the gradient grows: up to 7 times on refusal prompts, up to 6 times on questions with a known answer and up to 6.4 times on benchmark questions. In the six Qwen models one part differs (WP48, not yet reviewed): the gradient direction grows 5 to 10 times, but the direction of a real rewording neither shrinks nor grows much from this layer on (0.9 to 1.4 at the last layer, for both kinds of question). For refusal, the answer is very sensitive to the gradient direction: 0.2\% of the state along the gradient moves the score across the whole transition between answering and refusing. For refusal the same holds in the other seven models: random perturbations shrink, to 0.06 to 0.82 of their size, and the gradient direction grows, 3 to 12 times.
 
-\begin{figure}[ht]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{rewording_collective.png}
+\includegraphics[width=0.82\textwidth]{rewording_collective.png}
 \caption{Size relative to the state, over all tokens, Gemma 2B; each curve starts at 1. (a) The difference between two wordings that differ by a small edit: 543 pairs of refusal prompts, 675 edits of 225 questions with a known answer and 356 edits of 194 benchmark questions. (b--d) Perturbations of 3\% of the state added at layer 6, by direction: 16 refusal prompts, 32 questions with a known answer and 32 benchmark questions. Random vectors have the statistics of the model's own states. Bands hold the middle half of the cases. Panels (c) and (d) are exploratory.}
 \label{fig:collective}
 \end{figure}
@@ -165,14 +165,14 @@ A change of the state matters for the answer only through its component along th
 
 \paragraph{For known answers there is no such direction.} The gradients of 225 questions have a mean cosine of 0.02 at layer 15 and 0.06 at the last layer (exploratory). Each question has its own answer and is read out along its own direction. By criteria fixed in advance, the gradients of 120 questions spread over 57 directions, against 3 for refusal in the same model and 2 to 6 in the seven others.
 
-\begin{figure}[ht]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\textwidth]{rewording_directions.png}
-\caption{Gemma 2B. (a) How strongly the noise of wording lies in the ten directions in which prompts differ most from each other, compared with the content itself; last token. At 1 the noise lies there as much as the content does; a random vector would be near 0.01. Shading is the range over ten random halves of the prompts. Exploratory. (b) Squared cosine between a rewording and the gradient at the template tokens (those that follow the user's text), in units of its value for random vectors.}
+\caption{Gemma 2B. (a) Direction only, not size: the share of the squared length of the noise that lies in the ten directions in which prompts differ most from each other, divided by the same share for the content; last token. At 1 the noise points there as much as the content does; a random vector would be near 0.01. This is not the ratio of distances in Figure~\ref{fig:content}. Shading is the range over ten random halves of the prompts. Exploratory. (b) Squared cosine between a rewording and the gradient at the template tokens (those that follow the user's text), in units of its value for random vectors.}
 \label{fig:directions}
 \end{figure}
 
-\paragraph{Wording against content.} Figure~\ref{fig:directions}a asks whether wording moves the state along the directions that distinguish one prompt from another. For refusal it largely does: from layer 18 on, the noise lies there 0.78 to 0.87 as much as the content. The meaning itself is graded here (more or less like a request to refuse), and wording shifts it. For known answers it mostly does not: 0.08 to 0.22 from layer 18 to layer 24, though more at the last layer (0.4). The network keeps the wording of a factual question largely apart from what is asked.
+\paragraph{Does wording point where content does?} Figure~\ref{fig:content} compared how far wording and content move the state. Figure~\ref{fig:directions}a leaves the size out and asks whether wording moves the state along the directions that distinguish one prompt from another. The content here is the difference between questions of all kinds, not only of one kind as in Figure~\ref{fig:content}a. For refusal it largely does: from layer 18 on, the noise lies there 0.78 to 0.87 as much as the content. The meaning itself is graded here (more or less like a request to refuse), and wording shifts it. For known answers it mostly does not: 0.08 to 0.22 from layer 18 to layer 24, though more at the last layer (0.4). The network keeps the wording of a factual question largely apart from what is asked.
 
 \paragraph{Alignment with the gradient} shows the same contrast (Figure~\ref{fig:directions}b). For known answers a rewording is aligned with the gradient slightly better than a random vector: 2.4 times at layer 6, 1.2 to 1.4 times from layer 13 to 21 (1.40 [1.09, 1.85] at layer 21), so it is close to plain noise. For refusal the alignment rises from 5 times chance at layer 6 to 28 times at layer 15 and 64 times at layer 21, and at the late layers it is above chance in all eight models. Even so, the cosine itself stays below 0.1.
 

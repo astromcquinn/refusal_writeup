@@ -18,7 +18,7 @@ for key, name, c in (("refusal", "refusal", PURPLE), ("known answers, second phr
     ax.fill_between(L, *zip(*[s[str(x)]["ratio_range"] for x in L]), color=c, alpha=0.18, lw=0)
     ax.plot(L, [s[str(x)]["ratio"] for x in L], "o-", color=c, lw=LW, label=name)
 ax.axhline(1, color="0.35", lw=1, ls="--")
-ax.set(xlabel="layer", ylabel="wording / content", ylim=(0, 1.5), xlim=(5, 26), title="(a) share in content directions")
+ax.set(xlabel="layer", ylabel="wording share / content share", ylim=(0, 1.5), xlim=(5, 26), title="(a) share in content directions")
 ax.set_yticks([0, 0.5, 1])
 ax.legend(loc="upper left", fontsize=9, labelspacing=0.1)
 bare(ax)
