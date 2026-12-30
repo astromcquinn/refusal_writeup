@@ -26,6 +26,9 @@
 
 The same request can be worded in many ways that mean the same. The choice is arbitrary, so for the model it is noise, and every prompt carries some. This report asks what a network does with that noise: does it grow, which way does it point, how does the answer respond to it, and what changes in larger models? Three kinds of prompt are used: requests that may be refused, short questions with a known answer, and public multiple-choice questions.
 
+\paragraph{The picture so far.} Wording leaves a lasting noise in the model's internal state. From the middle layers on it mostly keeps its size relative to the state, and a full rephrasing still moves the state at the last token by about a fifth at the end (Gemma 2B, refusal). The answer survives this for two reasons. First, the noise points largely away from what the answer depends on, while differences in what is asked grow past it. This matters most: for refusal, a push of 0.2\% of the state in the sensitive direction is enough to cross from answering to refusing, so the margin alone could not absorb the noise if it pointed there. Second, the margin absorbs the part that is left. Larger models are sturdier on facts because their margins are larger, their answers move less, or both; for refusal no clear gain is seen. Whether the network also cancels part of the noise, or only outgrows it, is being measured (WP30).
+
+\paragraph{The findings behind it.}
 \begin{enumerate}
 \item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks or stays level over the whole prompt; for refusal prompts it shrinks in all eight models, and this is learned in training. At the last token it mostly stays, and the content gains on it: a small difference that changes the answer starts far below the wording and ends above it, in every one of 13 test models. Larger models do this better for known answers and benchmarks (Section~\ref{sec:growth}).
 \item \textbf{It mostly points where the answer does not look.} The model has directions along which a tiny push changes the answer and is amplified. Rewordings hardly touch them. For known answers a rewording is aligned with them little better than a random vector. For refusal it is aligned far better, because wording and meaning move the state along the same directions there (Section~\ref{sec:directions}).
@@ -37,7 +40,6 @@ The same request can be worded in many ways that mean the same. The choice is ar
 
 Directions, linearity and width have now been measured for all three kinds of prompt in eight models. What is still missing is in Section~\ref{sec:next}.
 
-\clearpage
 \section{What was measured}
 \label{sec:setup}
 
