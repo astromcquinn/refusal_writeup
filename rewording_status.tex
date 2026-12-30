@@ -27,7 +27,7 @@
 The same request can be worded in many ways that mean the same. The choice is arbitrary, so for the model it is noise, and every prompt carries some. This report asks what a network does with that noise: does it grow, which way does it point, how does the answer respond to it, and what changes in larger models? Three kinds of prompt are used: requests that may be refused, short questions with a known answer, and public multiple-choice questions.
 
 \begin{enumerate}
-\item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks over the whole prompt, and this is learned in training. At the last token it mostly stays, and the content is raised above it, in every one of 13 test models. Larger models do this better for known answers and benchmarks (Section~\ref{sec:growth}).
+\item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks over the whole prompt, and this is learned in training. At the last token it mostly stays, and the content gains on it: a small difference that changes the answer starts far below the wording and ends above it, in every one of 13 test models. Larger models do this better for known answers and benchmarks (Section~\ref{sec:growth}).
 \item \textbf{It mostly points where the answer does not look.} The model has directions along which a tiny push changes the answer and is amplified. Rewordings hardly touch them. For known answers a rewording is aligned with them only slightly better than a random vector. For refusal it is aligned far better, because wording and meaning move the state along the same directions there (Section~\ref{sec:directions}).
 \item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal and for questions with an opening added. It is less linear when the question itself is rephrased (Section~\ref{sec:linear}).
 \item \textbf{Whether an answer flips is then a matter of how close it was to the edge} (Section~\ref{sec:flips}).
@@ -35,7 +35,7 @@ The same request can be worded in many ways that mean the same. The choice is ar
 \item \textbf{Training can remove part of the noise} if the model is asked to answer alike in every wording. This is a pilot in one model (Section~\ref{sec:train}).
 \end{enumerate}
 
-The largest gap is that directions and linearity are well studied for refusal, only begun for known answers, and not measured for multiple choice. That run is ready (WP48, Section~\ref{sec:next}).
+The largest gap is that directions and linearity are well studied for refusal, only begun for known answers, and barely begun for multiple choice. That run is under way (WP48, Section~\ref{sec:next}).
 
 \clearpage
 \section{What was measured}
@@ -86,9 +86,9 @@ Finding & Refusal & Known answers & Benchmarks \\
 \midrule
 Noise does not grow over the whole prompt & 8 models, small edits & Gemma 2B, small edits & not measured \\
 This is learned in training & 3 architectures & not measured & not measured \\
-Content is raised above wording, last token & 14 models & 14 models & 14 models \\
+Content gains on wording with depth, last token & 14 models & 14 models & 13 of 14 models \\
 \ldots\ and better so in larger models & no clear trend, 11 models & yes, 11 models & yes, 11 models \\
-Only special directions are amplified & 8 models & not measured & \emph{WP48} \\
+Only special directions are amplified & 8 models & Gemma 2B; \emph{WP48} & Gemma 2B, last layer; \emph{WP48} \\
 Alignment of a rewording with the gradient & far above chance, 8 models & slightly above, Gemma 2B; \emph{WP48} & \emph{WP48} \\
 Gradients share few directions & yes, 8 models & \textbf{no}, Gemma 2B; \emph{WP48} & \emph{WP48} \\
 Wording and content share directions & mostly, Gemma 2B & little, Gemma 2B; \emph{WP48} & \emph{WP48} \\
@@ -128,12 +128,13 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{rewording_content.png}
-\caption{Wording over content at the last token: how far a new wording moves the state, divided by how far a different question does. Below 1, content outweighs wording. (a) By depth, smallest and largest model of two families. (b) At a late layer (about 0.87 of the depth), by model size; for refusal and benchmarks the wordings are full rephrasings.}
+\caption{Wording over content at the last token: how far a new wording moves the state, divided by how far a different question does. Below 1, content outweighs wording. (a) By depth, smallest and largest model of two families; the questions compared differ in a word or a number. (b) At a late layer (about 0.87 of the depth), by model size; for refusal and benchmarks the wordings are full rephrasings.}
 \label{fig:content}
 \end{figure}
 
 \begin{itemize}
 \item \textbf{Every model does it.} Early in the network a new wording moves the state 4 to 9 times as far as a different known-answer question. Late in the network it moves it 0.13 to 0.50 times as far. This holds in all 13 models that were not used to form the idea.
+\item \textbf{This does not mean that wording matters more than content early on.} The two questions compared are of one kind and differ in a word or a number, while a rewording changes many words. That difference has hardly reached the last token yet. Where the contents differ more, content is about as large as wording, or larger, from the start: the early ratio is 0.5 to 1.3 for known-answer questions of different kinds, 0.5 to 0.8 for different refusal requests and 0.3 to 0.5 for different benchmark questions (all 14 models). These are also distances, not effects on the answer. What is common to all comparisons is the direction: the ratio falls from the early to the late layer in every model, except in Gemma 3 270M on the benchmarks (exploratory for all but the first comparison).
 \item \textbf{The noise is mostly carried.} From the middle to the late layers its size relative to the state is kept or grows in 11 of 13 models for known answers and in 12 of 13 for refusal. The exceptions for known answers, Qwen 32B and Gemma 2 9B, remove about a third of it.
 \item \textbf{Larger models separate the two better, except for refusal.} Over a factor of 100 in size, the late ratio changes by a factor of 0.42 [0.29, 0.61] for known answers and 0.52 [0.39, 0.68] for benchmarks. For refusal it is 0.86 [0.80, 0.92], too small a change to call a trend by the fixed rule. In Gemma 3 the gain for known answers stops at 4B.
 \item \textbf{For known answers, larger models carry less noise} (exploratory). The noise at the late layer changes by a factor of 0.35 [0.22, 0.56] over the same range, and no clear change of the content is seen. It is not only that larger models know more: on the questions each model gets right, the ratio still falls (0.55 [0.33, 0.92]).
@@ -148,12 +149,12 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 
 A change of the state matters for the answer only through its component along the gradient. So the size of the noise is half of the question, and its direction is the other half.
 
-\paragraph{Only special directions are amplified.} Figure~\ref{fig:collective} (right) follows perturbations of equal size, 3\% of the state, added at layer 6 of Gemma 2B on refusal prompts. Random ones shrink, and so does one in the direction of a real rewording. One along the gradient grows 5 to 7 times by layer 22. The answer is very sensitive to it: 0.2\% of the state along the gradient moves the score across the whole transition between answering and refusing. The same holds in the other seven models: random perturbations shrink, to 0.06 to 0.82 of their size, and the gradient direction grows, 3 to 12 times.
+\paragraph{Only special directions are amplified.} Figure~\ref{fig:collective}b, c follows perturbations of equal size, 3\% of the state, added at layer 6 of Gemma 2B. Random ones shrink, and so does one in the direction of a real rewording. One along the gradient grows: up to 7 times on refusal prompts and up to 6 times on questions with a known answer. Multiple choice was followed to the last layer only and looks the same there: 3.3 times along the gradient, 0.52 along a small edit and 0.31 for random vectors, against 3.7, 0.52 and 0.36 for known answers (32 questions each; from WP48's first job, not yet reviewed). For refusal, the answer is very sensitive to the gradient direction: 0.2\% of the state along the gradient moves the score across the whole transition between answering and refusing. For refusal the same holds in the other seven models: random perturbations shrink, to 0.06 to 0.82 of their size, and the gradient direction grows, 3 to 12 times.
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=0.94\textwidth]{collective.png}
-\caption{Refusal prompts, Gemma 2B. Left: the difference between two wordings, relative to the state, over all tokens. Right: perturbations added on purpose, by direction. Bands hold the middle half of the cases.}
+\includegraphics[width=\textwidth]{rewording_collective.png}
+\caption{Size relative to the state, over all tokens, Gemma 2B; each curve starts at 1. (a) The difference between two wordings that differ by a small edit: 543 pairs of refusal prompts and 675 edits of 225 questions with a known answer. (b, c) Perturbations of 3\% of the state added at layer 6, by direction: 16 refusal prompts and 32 questions. Random vectors have the statistics of the model's own states. Bands hold the middle half of the cases. Panel (c) is exploratory.}
 \label{fig:collective}
 \end{figure}
 
@@ -441,7 +442,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \toprule
 Package & Question & State \\
 \midrule
-WP48 & Directions, linearity and width for known answers and multiple choice, as for refusal here & code ready; about 3 GPU hours, approved \\
+WP48 & Directions, linearity and width for known answers and multiple choice, as for refusal here & running on the cluster \\
 WP30 & How much of the shrinking is cancellation, and how much dilution? & specified; an hour on the Mac \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & specified; cluster \\
@@ -472,7 +473,7 @@ Growth in random networks & \code{33b\_random\_network\_growth/} \\
 Figure~\ref{fig:growth}b & \code{32\_growth\_literature/} \\
 Growth for known answers; gradients over few directions & \code{42\_what\_rewordings\_reach/} \\
 Figure~\ref{fig:content}, wording against content & \code{45\_wording\_against\_meaning/} \\
-Figure~\ref{fig:collective}, amplified directions & \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
+Figure~\ref{fig:collective}, amplified directions & \code{09c\_overview\_figure/}, \code{48b\_growth\_by\_layer/}, \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Refusal direction & \code{03\_refusal\_direction/}, \code{06c\_gradient\_direction/} \\
 Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_directions\_first\_look/} \\
 Linearity of rewordings and random vectors; maps & \code{11\_linear\_range/}, \code{20\_decision\_point/} \\
