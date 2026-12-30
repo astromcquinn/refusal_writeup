@@ -431,7 +431,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \label{fig:train}
 \end{figure}
 
-\paragraph{Where the cleaning happens.} Figure~\ref{fig:train} shows it by layer. The copy trained for the same answer still takes in the wording: at layer 6 it has 96\% of the noise. It removes it on the way up, to 72\% at layer 22. The copy trained for the same state blocks it in the first few layers.
+\paragraph{Where the cleaning happens.} Figure~\ref{fig:train} shows it by layer. The copy trained for the same answer still takes in the wording: at layer 6 it has 96\% of the noise. It removes it on the way up, to 72\% at layer 22. The copy trained for the same state blocks it in the first few layers. That is partly built in: its loss covers every layer, and before training layers 0 to 12 supply about 46\% of it (last token). Early layers are where the words are read in, so two wordings should be allowed to differ there. This copy may have learned to ignore an opening, and not that two wordings mean the same: on the second phrasing without an opening its answers move almost as much as before (0.97 of the original movement, against 0.84 for ``same answer''; exploratory). Copies with the loss on the last half, the last quarter or the final layer only are planned.
 
 \paragraph{Does it help in practice?} Not clearly.
 \begin{itemize}
@@ -474,6 +474,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 Package & Question & State \\
 \midrule
 WP30 & How much of the shrinking is cancellation, and how much dilution? & started on the cluster, Gemma 2B \\
+WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & specified; cluster \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & tried on Gemma 2B; full run waits for a check of the wordings \\
 \bottomrule
