@@ -176,7 +176,20 @@ A change of the state matters for the answer only through its component along th
 
 \paragraph{Alignment with the gradient} shows the same contrast (Figure~\ref{fig:directions}b). For known answers a rewording is aligned with the gradient slightly better than a random vector: 2.4 times at layer 6, 1.2 to 1.4 times from layer 13 to 21 (1.40 [1.09, 1.85] at layer 21), so it is close to plain noise. For refusal the alignment rises from 5 times chance at layer 6 to 28 times at layer 15 and 64 times at layer 21, and at the late layers it is above chance in all eight models. Even so, the cosine itself stays below 0.1.
 
-\paragraph{Attacks as the contrast.} A suffix of ten tokens searched to flip a refusal does not use the amplified directions either. It acts as an effective rewording does: a large change with a component along the refusal direction, which shrinks on its way (to 0.63 of its size on refused prompts and 0.81 on answered ones). A free change of the input numbers, not tied to real tokens, does find the amplified directions and grows 25 times. Tokens can reach them in part if they are searched for that (1.22 times [1.07, 1.47] on answered prompts).
+\paragraph{Optimized suffixes.} A suffix of ten tokens that was searched to change the answer is a rewording chosen for its effect. Is it better aligned with the gradient? Figure~\ref{fig:attacks} compares it with rewordings of the same 48 refusal prompts.
+\begin{itemize}
+\item \textbf{More than an ordinary rewording, but still weakly.} At layer 15 the cosine is 0.035 [0.030, 0.040] on refused prompts and 0.098 [0.083, 0.112] on answered ones, against 0.025 and 0.035 for a typical rewording.
+\item \textbf{Not more than a rewording that also changes the answer} (0.060 and 0.102). Both have a component along the refusal direction. The suffix is the larger change (0.51 and 0.54 of the state, against 0.31 and 0.24), and it is not amplified: a push in its direction shrinks to 0.63 and 0.81 of its size.
+\item \textbf{Tokens can be aimed better if searched for that.} A suffix optimized for the cosine itself reaches 0.077 and 0.170 at layer 12, and on answered prompts its direction grows (1.22 [1.07, 1.47]). Real tokens set the limit: free input vectors optimized for the same cosine reach 0.76 and 0.77.
+\item \textbf{A free change of the input finds the amplified directions.} When the input vectors are optimized to change the answer, a change of 1.1 to 1.6\% is enough. At the template tokens it grows 15 times by layer 12 and 25 times by the last layer.
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{rewording_attacks.png}
+\caption{Optimized suffixes, Gemma 2B, refusal prompts at the template tokens. (a, b) Size of the cosine between the change of the state and the gradient: 32 refused prompts, pushed towards answering, and 16 answered ones, pushed towards refusing. A rewording ``changes the answer'' if it moves the score past the threshold by at least one width of the transition (20 and 8 of the prompts have one). Free input vectors are not tied to real tokens. (c) Growth from layer 12 to the last layer of a push of 3\% of the state in each direction; filled: refused, open: answered. Medians over prompts with 95\% intervals.}
+\label{fig:attacks}
+\end{figure}
 \FloatBarrier
 
 \section{The answer responds almost linearly}
