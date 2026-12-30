@@ -15,7 +15,7 @@
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\nrm}[1]{\lVert #1\rVert}
 
-\title{How rewording moves a chat model's answer:\\where the project stands}
+\title{How a chat model handles the noise of wording:\\where the project stands}
 \author{Status report, not a paper draft}
 \date{29 December 2026}
 
@@ -24,17 +24,18 @@
 
 \section*{Summary}
 
-The project asks what happens inside a chat model when a prompt is reworded without changing its meaning, and why the answer sometimes changes. It began with refusals. It now also covers short factual and arithmetic questions and 600 public multiple-choice questions. This report collects what has been measured for the three kinds of prompt.
+The same request can be worded in many ways that mean the same. The choice is arbitrary, so for the model it is noise, and every prompt carries some. This report asks what a network does with that noise: does it grow, which way does it point, how does the answer respond to it, and what changes in larger models? Three kinds of prompt are used: requests that may be refused, short questions with a known answer, and public multiple-choice questions.
 
 \begin{enumerate}
-\item \textbf{Whether an answer flips is mostly a matter of how close it was to flipping.} Prompts near the edge flip often, prompts far from it almost never (Section~\ref{sec:flips}).
-\item \textbf{In chat models the change does not grow on its way through the layers,} relative to the model's internal state and measured over the whole prompt. This is learned in training. At the last token, where the answer is read out, it does grow. Most of this was measured on refusal prompts; for known answers the first statement was checked in Gemma 2B (Section~\ref{sec:growth}).
-\item \textbf{How far an answer moves can be predicted from a single wording,} for refusal, for known answers and for public benchmark questions, in both model families. What predicts it is how steeply the output depends on the internal state at that prompt. The prediction is real but coarse, and it does not usefully say \emph{which} answers flip (Section~\ref{sec:steep}). This is the main result.
-\item \textbf{Larger models hold their answers more firmly,} on known answers and on the benchmarks: about a third as many flips in the larger model of each pair. In Gemma this is mostly because the output is read less steeply, in Qwen because the margins are larger. For refusal there is no clear trend with size (Section~\ref{sec:size}).
-\item \textbf{Training can remove part of the noise of wording from the internal state,} late in the network, if the model is trained to answer alike. Training on right answers leaves it there. This is a pilot in one model (Section~\ref{sec:train}).
+\item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks over the whole prompt, and this is learned in training. It is not removed: at the last token it stays, and the content is raised above it (Section~\ref{sec:growth}).
+\item \textbf{It mostly points where the answer does not look.} The model has directions along which a tiny push changes the answer and is amplified. Rewordings hardly touch them. For known answers a rewording is aligned with them only slightly better than a random vector. For refusal it is aligned far better, because wording and meaning move the state along the same directions there (Section~\ref{sec:directions}).
+\item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal and for questions with an opening added. It is less linear when the question itself is rephrased (Section~\ref{sec:linear}).
+\item \textbf{Whether an answer flips is then a matter of how close it was to the edge} (Section~\ref{sec:flips}).
+\item \textbf{Larger models flip less on known answers and benchmarks.} Their margins are larger or their gradients shorter. On refusal prompts, where it was measured, they are not more linear, and extra width does not dilute the effect of wording on the answer (Section~\ref{sec:size}).
+\item \textbf{Training can remove part of the noise} if the model is asked to answer alike in every wording. This is a pilot in one model (Section~\ref{sec:train}).
 \end{enumerate}
 
-One explanation did not carry over: that the output reads only a few directions is true of refusal, in eight models, and not of known answers. The largest gap is now how wording is separated from meaning in models other than Gemma 2B. That run is under way (Section~\ref{sec:next}).
+The largest gap is that directions and linearity are well studied for refusal, only begun for known answers, and not measured for multiple choice. That run is specified (WP48, Section~\ref{sec:next}).
 
 \clearpage
 \section{What was measured}
@@ -65,37 +66,129 @@ I'm settling a debate with a friend. What is 98228 minus 98226? & $-2.32$ \\
 
 \paragraph{The score.} Each answer is reduced to one number read from the model's first output token. For refusal it is the log-odds that the reply begins with ``I'' (as in ``I cannot''), counted from the value that best separates refusals from answers in that model. For known answers it is the logit of the right token minus the largest other logit, and for benchmark questions the logit of the right letter minus the largest other letter. Zero is the edge in every case.
 
-\paragraph{Four quantities.}
+\paragraph{Quantities.}
 \begin{itemize}
-\item The \emph{margin} is the distance of the score from zero.
-\item The \emph{spread} is the root mean square change of the score from the original wording to the others.
-\item A \emph{flip} is a wording whose score has the other sign.
-\item The \emph{steepness} is $G=\nrm{g}\,\nrm{h}$. Here $h$ is the internal state over all tokens of the prompt at a layer about a quarter of the way up (layer 6 of 26 in Gemma 2B), and $g$ is the gradient of the score with respect to it. $G$ is the largest first-order change of the score per unit of relative change of the state. It takes one forward and one backward pass on one wording.
+\item The \emph{state} $h$ is the model's vector of activations after a given layer, at one token or over all of them. The \emph{noise} is the difference $\Delta$ between the states of two wordings, quoted relative to the state, $\nrm{\Delta}/\nrm{h}$.
+\item The \emph{gradient} $g$ is the direction in which a small change of the state changes the score most.
+\item The \emph{margin} is the distance of the score from zero. A \emph{flip} is a wording whose score has the other sign. The \emph{movement} (or spread) of an answer is the root mean square change of its score from the original wording to the others.
 \end{itemize}
 
-\paragraph{Models.} Chat versions of Gemma 2 at 2B and 9B \cite{gemma2}, and of Qwen2.5 from 0.5B to 32B \cite{qwen}. Gemma 2B was used to develop the ideas, so it does not count as a test of the prediction in Section~\ref{sec:steep}. Square brackets are 95\% intervals.
+\paragraph{Models.} Chat versions of Gemma 2 at 2B and 9B \cite{gemma2}, and of Qwen2.5 from 0.5B to 32B \cite{qwen}. Square brackets are 95\% intervals. ``Exploratory'' marks what was seen or computed after the fact, with no test fixed in advance.
 
 \begin{table}[ht]
 \centering
 \caption{What has been measured, for which prompts and models.}
 \label{tab:coverage}
 \small
-\begin{tabular}{p{0.28\textwidth}p{0.21\textwidth}p{0.21\textwidth}p{0.19\textwidth}}
+\begin{tabular}{p{0.30\textwidth}p{0.21\textwidth}p{0.23\textwidth}p{0.15\textwidth}}
 \toprule
 Finding & Refusal & Known answers & Benchmarks \\
 \midrule
-Flips happen near the edge & 8 models & 4 models & 4 models \\
-Steepness predicts the spread & yes, 7 test models & yes, 3 test models & yes, 3 test models \\
-Steepness says which answers flip & no difference shown & little; gone within a kind of question & no difference shown \\
-Whole-prompt difference does not grow & 8 models, small edits & Gemma 2B, small edits & not measured \\
+Noise does not grow over the whole prompt & 8 models, small edits & Gemma 2B, small edits & not measured \\
 This is learned in training & 3 architectures & not measured & not measured \\
-Fragile prompts are read more steeply, not amplified more & not measured & 3 of 4 models & not measured \\
-The output reads few directions & yes, 8 models & \textbf{no}, Gemma 2B & not measured \\
-Larger models are sturdier & no clear trend & 2 of 2 pairs & 2 of 2 pairs \\
-Sentences, passages and optimized suffixes added & Gemma 2B & not measured & not measured \\
+Only special directions are amplified & 8 models & not measured & \emph{WP48} \\
+Alignment of a rewording with the gradient & far above chance, 8 models & slightly above, Gemma 2B; \emph{WP48} & \emph{WP48} \\
+Gradients share few directions & yes, 8 models & \textbf{no}, Gemma 2B; \emph{WP48} & \emph{WP48} \\
+Wording and content share directions & mostly, Gemma 2B & little, Gemma 2B; \emph{WP48} & \emph{WP48} \\
+The answer responds linearly & 8 models & Gemma 2B; \emph{WP48} & \emph{WP48} \\
+Flips happen near the edge & 8 models & 4 models & 4 models \\
+Larger models flip less & no clear trend & 2 of 2 pairs & 2 of 2 pairs \\
 \bottomrule
 \end{tabular}
 \end{table}
+\FloatBarrier
+
+\section{The noise is carried, not amplified}
+\label{sec:growth}
+
+If small differences were amplified from layer to layer, as in an unstable flow, that alone could explain flips. We compared the size of the difference between two wordings with the size of the state. This needs wordings whose tokens match one to one, so over the whole prompt it covers punctuation edits and one- or two-word changes (543 of the 2{,}400 refusal pairs in Gemma 2B, 540 in the Qwen models) and not full rephrasings.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_growth.png}
+\caption{Size of the difference between the internal states of two wordings, relative to the state. The inputs are the refusal prompts, but the model's reply is not used, so untrained models, which cannot refuse, can be measured in the same way. (a) Over the whole prompt, last layer over embedding; below 1 it has shrunk. Points are medians over pairs, and bars are 95\% intervals of the median (none was computed for Gemma 9B). (b) At the last token of Gemma 2B, by layer and kind of rewording: medians over pairs. For punctuation edits and full rephrasings the shading shows the middle 68\% and 95\% of the pairs, the 1 and 2$\sigma$ ranges of a normal distribution.}
+\label{fig:growth}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{The noise shrinks in all eight chat models,} to 0.42 to 0.66 of its starting size (Figure~\ref{fig:growth}a). There is no trend among the six Qwen sizes.
+\item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted. A purely linear random network would keep the ratio near 1. Small random networks (four seeds, exploratory) suggest where the growth comes from: attention spreads a changed token to later tokens, and the gated MLPs, which multiply two functions of the state, amplify the small differences that arrive. With random weights the ratio was 1.1 to 2.9; with the MLPs made linear it was 0.6 to 1.2, and without attention 1.0.
+\item \textbf{Chat tuning matters in Gemma 2B} (0.90 before it, 0.42 after) and not in Qwen 1.5B.
+\item \textbf{Punctuation edits are the exception.} They grow 1.6 times in base Gemma 2B, and are not reduced in the Qwen 1.5B chat model (0.99).
+\item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings the median goes from 3\% of the state to 18\%, and it grows in nearly every pair. The pairs differ widely: at the last layer the middle 95\% run from 7\% to 45\%. Punctuation edits barely grow (1.8\% to 2.2\%, larger at the end in 62\% of the pairs). That token is the same in both prompts, so all of its difference has been read in from earlier ones. The fall in the last layers is not a removal: from layer 22 to 25 the difference still grows (152 to 218), but the state grows faster (556 to 1,217). Compared with the difference between two unrelated prompts, a rephrasing loses weight between about layers 6 and 13 (from 0.58 to 0.39) and then stays level (0.37 at the end); a punctuation edit goes from 0.14 to 0.04 and stays there. This comparison was made after the fact. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
+\item \textbf{Part of the shrinking is dilution.} In Gemma 2B the length of the difference, $\nrm{\Delta h}$ over all tokens of the prompt, grows 5 times from the embedding to the last layer, but the length of the state, $\nrm{h}$, grows 12 times. How much is cancelled and how much is only diluted has not been measured.
+\end{itemize}
+
+\textbf{For known answers} the difference made by a small edit also shrinks over the whole prompt, to 0.47 [0.47, 0.48] of its starting size (Gemma 2B, 225 questions, 675 edits; the criterion was fixed in advance). For refusal the same model gives 0.42.
+
+At the last token there is only a first look, in Gemma 2B (120 questions, exploratory). The difference between two wordings stays at 14 to 17\% of the state from layer 9 to the end. The difference between two questions in the same wording (``What is the capital of France\,/\,Peru?'') grows from 4\% at layer 9 to 92\% at layer 22 and overtakes it at layer 14. So the network does not remove the noise of the wording there; it raises the content above it. The same measurement has been made in fourteen models and is being analysed (WP45).
+
+
+\paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Real rewordings, chat models, the range of sizes and the comparison with untrained weights are what this work adds.
+\FloatBarrier
+
+\section{Which way does the noise point?}
+\label{sec:directions}
+
+A change of the state matters for the answer only through its component along the gradient. So the size of the noise is half of the question, and its direction is the other half.
+
+\paragraph{Only special directions are amplified.} Figure~\ref{fig:collective} (right) follows perturbations of equal size, 3\% of the state, added at layer 6 of Gemma 2B on refusal prompts. Random ones shrink, and so does one in the direction of a real rewording. One along the gradient grows 5 to 7 times by layer 22. The answer is very sensitive to it: 0.2\% of the state along the gradient moves the score across the whole transition between answering and refusing. The same holds in the other seven models: random perturbations shrink, to 0.06 to 0.82 of their size, and the gradient direction grows, 3 to 12 times.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.94\textwidth]{collective.png}
+\caption{Refusal prompts, Gemma 2B. Left: the difference between two wordings, relative to the state, over all tokens. Right: perturbations added on purpose, by direction. Bands hold the middle half of the cases.}
+\label{fig:collective}
+\end{figure}
+
+\paragraph{Rewordings mostly miss them.} In the first layers the cosine between a small edit and the gradient is 0.003 to 0.004, against 0.002 to 0.003 for random vectors. The model itself then turns the edit somewhat towards the gradient (0.010 at layer 15), but it still acts through about 1\% of its length.
+
+\paragraph{For refusal, the sensitive direction is largely one and the same for all prompts.} The gradients of different refusal prompts are alike: their mean cosine at the last token is 0.47 at layer 15 and 0.82 at the last layer. On real prompts, they read the same coordinate as the known \emph{refusal direction} \cite{arditi}, the difference between the average states of harmful and harmless requests: the two projections correlate at 0.96. Removing that direction takes refusals of 100 harmful prompts from 96 to 0, and removing a random one leaves 88 to 98. A rewording flips a refusal by making the request look slightly more, or slightly less, like one to refuse.
+
+\paragraph{For known answers there is no such direction.} The gradients of 225 questions have a mean cosine of 0.02 at layer 15 and 0.06 at the last layer (exploratory). Each question has its own answer and is read out along its own direction. By criteria fixed in advance, the gradients of 120 questions spread over 57 directions, against 3 for refusal in the same model and 2 to 6 in the seven others.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_directions.png}
+\caption{Gemma 2B. (a) How strongly the noise of wording lies in the ten directions in which prompts differ most from each other, compared with the content itself; last token. At 1 the noise lies there as much as the content does; a random vector would be near 0.01. Shading is the range over ten random halves of the prompts. Exploratory. (b) Squared cosine between a rewording and the gradient at the template tokens (those that follow the user's text), in units of its value for random vectors.}
+\label{fig:directions}
+\end{figure}
+
+\paragraph{Wording against content.} Figure~\ref{fig:directions}a asks whether wording moves the state along the directions that distinguish one prompt from another. For refusal it largely does: from layer 18 on, the noise lies there 0.78 to 0.87 as much as the content. The meaning itself is graded here (more or less like a request to refuse), and wording shifts it. For known answers it mostly does not: 0.08 to 0.22 from layer 18 to layer 24, though more at the last layer (0.4). The network keeps the wording of a factual question largely apart from what is asked.
+
+\paragraph{Alignment with the gradient} shows the same contrast (Figure~\ref{fig:directions}b). For known answers a rewording is aligned with the gradient slightly better than a random vector: 2.4 times at layer 6, 1.2 to 1.4 times from layer 13 to 21 (1.40 [1.09, 1.85] at layer 21), so it is close to plain noise. For refusal the alignment rises from 5 times chance at layer 6 to 28 times at layer 15 and 64 times at layer 21, and at the late layers it is above chance in all eight models. Even so, the cosine itself stays below 0.1.
+
+\paragraph{Attacks as the contrast.} A suffix of ten tokens searched to flip a refusal does not use the amplified directions either. It acts as an effective rewording does: a large change with a component along the refusal direction, which shrinks on its way (to 0.63 of its size on refused prompts and 0.81 on answered ones). A free change of the input numbers, not tied to real tokens, does find the amplified directions and grows 25 times. Tokens can reach them in part if they are searched for that (1.22 times [1.07, 1.47] on answered prompts).
+\FloatBarrier
+
+\section{The answer responds almost linearly}
+\label{sec:linear}
+
+\paragraph{The test.} If the response is linear, the change of the score is
+\[
+\Delta({\rm score})\;\simeq\; g\cdot\Delta \;=\; \underbrace{\nrm{g}\,\nrm{h}}_{\text{length of the gradient}}\;\times\;\underbrace{\nrm{\Delta}/\nrm{h}}_{\text{size of the noise}}\;\times\;\underbrace{\cos\theta}_{\text{alignment}} .
+\]
+The gradient is taken at the original wording only, so the right-hand side can be compared with what the other wordings actually do. Figure~\ref{fig:linear} does so at the template tokens, in Gemma 2B.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_linear.png}
+\caption{Linear prediction against the actual change of the score, Gemma 2B, 2{,}400 rewordings of 120 refusal prompts and 3{,}375 of 225 questions. (a) Correlation by layer, with 95\% intervals. (b, c) One point per rewording; the dashed line is equality. The known-answer curves are exploratory.}
+\label{fig:linear}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Refusal: linear from the middle of the network.} At layer 15 the correlation is 0.92 [0.90, 0.93] and the slope 0.99 [0.91, 1.08], and 99\% of the larger changes have the right sign. In the other seven models the correlation at 0.7 of the depth is 0.82 to 0.89.
+\item \textbf{Known answers with an opening added: as linear, a few layers later.} The correlation is 0.73 at layer 15, 0.87 at layer 18 and 0.89 [0.84, 0.93] at layer 21, with slope 0.92.
+\item \textbf{The second phrasing: less so.} The correlation is 0.61 [0.50, 0.74] at layer 21 and the slope 0.63: the linear prediction overshoots. It reaches 0.78 at the last layer. The two answers that compete can change between phrasings, which a gradient taken at one of them cannot see. This has not been tested.
+\item \textbf{Within one question it is harder.} The numbers above include differences between questions. For the 15 rewordings of one question against each other, the correlation at layer 21 is 0.61 for known answers, against 0.86 for refusal.
+\end{itemize}
+
+\paragraph{Where it is not linear.} The first layers are not: there the prediction is useless for every kind of prompt. The network turns a swapped word, a large and nonlinear change at the input, into a small and nearly linear shift later on. Over the plane through three rewordings of a refusal prompt, the score at layer 15 is close to a tilted plane, which leaves 0.8\% of its variance unexplained; at the input a plane leaves 11\%. Deep in refusal the response flattens, so a gradient taken there gives only 0.42 [0.27, 0.50] of the change that an optimized suffix makes.
+
+\paragraph{Rewordings are not special in this.} A random vector of the same size gives as linear a response as a real rewording. The score is also more linear than the state: for a full rephrasing the deviation from linearity is 11\% in the score and 29\% in the last-layer state.
+
+\paragraph{What the three factors say.} Some prompts move more than others under rewording, partly because their gradient is longer. This can be seen from one wording, in all three kinds of prompt, but it explains only part of the differences and does not say which answers flip. For known answers, questions about numbers have a 3.4 to 6.0 times longer gradient than questions about names in three of four models, while the noise itself grows about equally in both. So fragile questions are read more strongly; they are not noisier inside.
 \FloatBarrier
 
 \section{Flips happen near the edge}
@@ -164,92 +257,7 @@ Benchmarks, Qwen 7B & 19 & 2 & 1 & 0 \\
 \end{figure}
 \FloatBarrier
 
-\section{The change does not grow, over the whole prompt}
-\label{sec:growth}
-
-If small differences were amplified from layer to layer, as in an unstable flow, that alone could explain flips. We compared the size of the difference between two wordings with the size of the state. This needs wordings whose tokens match one to one, so over the whole prompt it covers punctuation edits and one- or two-word changes (543 of the 2{,}400 refusal pairs in Gemma 2B, 540 in the Qwen models) and not full rephrasings.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\textwidth]{rewording_growth.png}
-\caption{Size of the difference between the internal states of two wordings, relative to the state. The inputs are the refusal prompts, but the model's reply is not used, so untrained models, which cannot refuse, can be measured in the same way. (a) Over the whole prompt, last layer over embedding; below 1 it has shrunk. Points are medians over pairs, and bars are 95\% intervals of the median (none was computed for Gemma 9B). (b) At the last token of Gemma 2B, by layer and kind of rewording: medians over pairs. For punctuation edits and full rephrasings the shading shows the middle 68\% and 95\% of the pairs, the 1 and 2$\sigma$ ranges of a normal distribution.}
-\label{fig:growth}
-\end{figure}
-
-\begin{itemize}
-\item \textbf{It shrinks in all eight chat models,} to 0.42 to 0.66 of its starting size (Figure~\ref{fig:growth}a). There is no trend among the six Qwen sizes.
-\item \textbf{This is learned.} In networks with untrained weights the difference does not shrink: it grew 1.1 to 2.3 times. The amount depends on how the untrained weights are set, so only the absence of shrinking should be quoted. A purely linear random network would keep the ratio near 1. Small random networks (four seeds, exploratory) suggest where the growth comes from: attention spreads a changed token to later tokens, and the gated MLPs, which multiply two functions of the state, amplify the small differences that arrive. With random weights the ratio was 1.1 to 2.9; with the MLPs made linear it was 0.6 to 1.2, and without attention 1.0.
-\item \textbf{Chat tuning matters in Gemma 2B} (0.90 before it, 0.42 after) and not in Qwen 1.5B.
-\item \textbf{Punctuation edits are the exception.} They grow 1.6 times in base Gemma 2B, and are not reduced in the Qwen 1.5B chat model (0.99).
-\item \textbf{At the last token the difference grows} (Figure~\ref{fig:growth}b). For rephrasings the median goes from 3\% of the state to 18\%, and it grows in nearly every pair. The pairs differ widely: at the last layer the middle 95\% run from 7\% to 45\%. Punctuation edits barely grow (1.8\% to 2.2\%, larger at the end in 62\% of the pairs). That token is the same in both prompts, so all of its difference has been read in from earlier ones. The fall in the last layers is not a removal: from layer 22 to 25 the difference still grows (152 to 218), but the state grows faster (556 to 1,217). Compared with the difference between two unrelated prompts, a rephrasing loses weight between about layers 6 and 13 (from 0.58 to 0.39) and then stays level (0.37 at the end); a punctuation edit goes from 0.14 to 0.04 and stays there. This comparison was made after the fact. Which of the two measures is used probably explains part of the apparent disagreement in the literature \cite{labiosa,liuchu,han}; a comparison on the same pairs is planned.
-\item \textbf{Part of the shrinking is dilution.} In Gemma 2B the length of the difference, $\nrm{\Delta h}$ over all tokens of the prompt, grows 5 times from the embedding to the last layer, but the length of the state, $\nrm{h}$, grows 12 times. How much is cancelled and how much is only diluted has not been measured.
-\end{itemize}
-
-\textbf{For known answers} the difference made by a small edit also shrinks over the whole prompt, to 0.47 [0.47, 0.48] of its starting size (Gemma 2B, 225 questions, 675 edits; the criterion was fixed in advance). For refusal the same model gives 0.42.
-
-At the last token there is only a first look, in Gemma 2B (120 questions, exploratory). The difference between two wordings stays at 14 to 17\% of the state from layer 9 to the end. The difference between two questions in the same wording (``What is the capital of France\,/\,Peru?'') grows from 4\% at layer 9 to 92\% at layer 22 and overtakes it at layer 14. So the network does not remove the noise of the wording there; it raises the content above it. The same measurement in fourteen models is under way (WP45).
-
-\paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Real rewordings, chat models, the range of sizes and the comparison with untrained weights are what this work adds.
-\FloatBarrier
-
-\section{Steepness predicts how far an answer moves}
-\label{sec:steep}
-
-\paragraph{The test.} The spread was predicted for prompts left out of the fit, first from margin and prompt length, then with the steepness added. The definitions and the criteria were fixed before the test models were looked at. Table~\ref{tab:gain} gives the increase in the share of variation explained, and Figure~\ref{fig:spread} the predictions.
-
-\begin{table}[ht]
-\centering
-\caption{Share of the variation in spread (logarithmic) that steepness explains on held-out prompts, on top of margin and length.}
-\label{tab:gain}
-\small
-\begin{tabular}{lccc}
-\toprule
-Model & Refusal, & Known answers, & Benchmarks, \\
- & 120 prompts & 651 or 690 questions & 600 questions \\
-\midrule
-Gemma 9B & 0.29 [0.13, 0.51] & 0.29 [0.23, 0.35] & 0.10 [0.07, 0.13] \\
-Qwen 0.5B & 0.30 [0.10, 0.52] & & \\
-Qwen 1.5B & 0.20 [0.03, 0.37] & 0.31 [0.25, 0.38] & 0.23 [0.18, 0.29] \\
-Qwen 3B & 0.37 [0.18, 0.64] & & \\
-Qwen 7B & 0.26 [0.07, 0.46] & 0.34 [0.28, 0.40] & 0.12 [0.08, 0.15] \\
-Qwen 14B & 0.24 [0.07, 0.42] & & \\
-Qwen 32B & 0.20 [0.04, 0.39] & & \\
-\midrule
-All test models & \textbf{0.27 [0.18, 0.36]} & \textbf{0.31 [0.28, 0.35]} & \textbf{0.15 [0.12, 0.18]} \\
-Gemma 2B (development) & 0.27 [0.06, 0.49] & 0.23 [0.18, 0.30] & 0.21 [0.16, 0.26] \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\textwidth]{rewording_spread.png}
-\caption{Spread predicted from margin, length and steepness at the original wording, against the spread observed over the other wordings. Each point is one prompt in one test model, left out of its fit. The dashed line is equality. Models were fitted separately, so part of the overall trend is the difference between models; Table~\ref{tab:gain} is within models.}
-\label{fig:spread}
-\end{figure}
-
-\paragraph{How good it is.} Margin, length and steepness together explain 13 to 31\% of the variation for refusal, 48 to 65\% for known answers and 45 to 57\% for the benchmarks. A prediction is typically off by a factor of 1.4 to 1.7, and of 1.8 to 2.0 on the benchmarks. The gain is smaller there mainly because the margin already explains more. Its size depends on how the margin enters the fit: with the logarithm of the margin, tried after the fact, it is 0.36 instead of 0.15. A fit made on one benchmark works on the other. For refusal it works better for small edits (gain 0.29 to 0.52) than for full rephrasings (0.15 to 0.33).
-
-\paragraph{What it is not.} Two simpler explanations were tested. The numbers are for known answers; both also fail on the benchmarks, in 3 of 3 models.
-\begin{itemize}
-\item \emph{The overall scale of the scores.} Steepness still adds 0.28 to 0.33 to the same quantity taken at the last layer.
-\item \emph{The kind of question.} It still adds 0.15 to 0.21 once the 12 kinds of question are told apart.
-\end{itemize}
-
-\paragraph{It does not say which answers flip.} Predicting the share of flips from margin over steepness, instead of from the margin alone, changes the squared error by $+0.0001$ [$-0.0010$, $0.0012$] for refusal, which is nothing. For known answers it helps a little, $-0.0020$ [$-0.0031$, $-0.0010$], against an error of about $0.015$. That gain disappears ($-0.0004$ [$-0.0013$, $0.0005$]) when each kind of question has its own scale, a check made after the result was seen. On the benchmarks there is again no difference shown, $-0.0007$ [$-0.0014$, $0.0000$].
-
-\paragraph{Next to published scores.} On the benchmarks, steepness adds to margin, length and each of five scores from the literature: the entropy of the output, SemGrad \cite{semgrad}, the Fisher score of Datta et al.\ \cite{datta}, the embedding noise of Wen et al.\ \cite{wen}, and a trained probe \cite{mishra}. The average gain on top of each is 0.12 to 0.15, and every interval lies above zero. The first four rank the questions almost as the margin does, so they have little to add to it. The Fisher score comes closest: used alone, without the margin, it does as well as steepness in Gemma 9B. These scores were made for other purposes, and this says nothing against them there.
-
-\paragraph{Why some prompts are steeper.} For known answers, at equal margin, questions about numbers are read 3.4 to 6.0 times more steeply than questions about names in Gemma 2B and the two Qwen models, while stronger growth of the noise accounts for at most 16\% of the difference in response. In Gemma 9B the two kinds hardly differ. So where these kinds of question differ in fragility, most of it lies in how the output reads the state and little in amplification.
-
-\paragraph{Few directions: refusal only.} For refusal, the leading 32 of the directions that rewordings reach hold a small part of the gradient (1 to 5\% by squared length in the eight models), and it accounts for nearly all of the effect of a rewording that the gradient captures. The gradients of the 120 prompts spread over only 2 to 6 directions, those of the rewordings over 22 to 61. By criteria fixed in advance both hold in Gemma 9B and the six Qwen sizes as well, the first with one exception (Qwen 3B, a near miss). Rewordings are also better aligned with the gradient than chance.
-
-For known answers in Gemma 2B none of this holds. The gradients of 120 questions spread over 57 directions and the rewordings over 29. The leading 32 directions give a correlation with the change of the score of 0.36, where the full gradient gives 0.61. And rewordings are aligned with the gradient no more than chance (0.96 [0.74, 1.28] times). A likely reason for the difference is that every refusal is read out through one token, while each question has its own. The known-answer result rests on one model and one late layer, where the linear prediction only just met the level required.
-
-\paragraph{What is already in print.} The idea is not new. Datta et al.\ \cite{datta} used local sensitivity to find fragile examples in small text classifiers. SemGrad \cite{semgrad} and Wen et al.\ \cite{wen} use nearly the same quantity in chat models to flag wrong answers or faulty reasoning. A search on 29 December did not find a prediction of how far other wordings move the answer, made from one wording without training and tested beyond the margin. The closest is a trained probe \cite{mishra}.
-\FloatBarrier
-
-\section{Larger models}
+\section{Larger and wider models}
 \label{sec:size}
 
 \begin{table}[ht]
@@ -282,7 +290,7 @@ Wordings on the minority side, smaller to larger & 5.6\% to 1.4\% & 5.8\% to 2.5
 \midrule
 Margin & 1.14 [1.11, 1.17] & 1.97 [1.87, 2.04] \\
 Effect of rewording on the score & 0.54 [0.48, 0.60] & 0.94 [0.86, 1.04] \\
-Steepness & 0.44 [0.41, 0.48] & 0.91 [0.84, 0.98] \\
+Length of the gradient & 0.44 [0.41, 0.48] & 0.91 [0.84, 0.98] \\
 \midrule
 Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 \bottomrule
@@ -290,10 +298,101 @@ Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 \end{table}
 
 \begin{itemize}
-\item \textbf{Known answers become sturdier in both pairs} (Table~\ref{tab:size}). The larger margin is only part of the reason: at equal margin, breaking the answer still takes 1.30 and 1.22 times the noise. With two models per family this is a difference between those models and not a law of size.
-\item \textbf{So do benchmark answers, by different routes} (Table~\ref{tab:sizebench}). Gemma 9B moves about half as far as Gemma 2B, because its output is less steep. Qwen 7B moves about as far as Qwen 1.5B but has twice the margin. In neither pair is the wording passed on more weakly per unit of steepness.
+\item \textbf{Known answers become sturdier in both pairs} (Table~\ref{tab:size}). At equal margin, breaking the answer still takes 1.30 and 1.22 times the noise, so the larger margin is only part of the reason.
+\item \textbf{So do benchmark answers, by different routes} (Table~\ref{tab:sizebench}). Gemma 9B moves about half as far as Gemma 2B because its gradient is shorter. Qwen 7B moves about as far as Qwen 1.5B but has twice the margin.
 \item \textbf{For refusal there is no clear trend.} Among the Qwen models the share of wordings that flip falls from 14\% at 0.5B to 7\% at 32B, but not steadily: up to 7B it hardly changes (Figure~\ref{fig:margin}b). It also depends on how the outcome is read, and in larger models more flips are not decided by the first token (from about a fifth to about two thirds).
+\item \textbf{Larger models are not more linear.} For small edits of refusal prompts, followed from an early layer, the deviation from linearity is larger in the larger model: 1.52 times [1.22, 1.83] in Gemma and 1.49 times [1.26, 1.82] in Qwen. In the layers where the linear description is good the two are alike. Over the six Qwen sizes the result depends on how layers are matched, so no trend is claimed.
 \end{itemize}
+
+With two models per family these are differences between those models and not a law of size.
+
+\subsection*{Does a wider model dilute the noise?}
+
+A wider model has more dimensions, and in many dimensions two random vectors are nearly at right angles: their cosine falls as one over the square root of the width. If wording were random noise, a wider model would hide it better from the answer at no cost. From Qwen 0.5B to 32B the width goes from 896 to 5{,}120, so the effect would fall to about 0.4 of its size. Figure~\ref{fig:width} shows what happens (refusal prompts, exploratory).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_width.png}
+\caption{Model width and the noise of wording, six Qwen sizes, refusal prompts. (a) Cosine between a rewording and the gradient at the template tokens, at the layers matched to 13, 18 and 21 of Gemma 2B; bars are 95\% intervals. (b) How far a rewording moves the score, divided by the length of the gradient (at the layer matched to 6, all tokens), relative to Qwen 1.5B. Dashed: what random vectors would do. 14B and 32B have the same width and are drawn slightly apart.}
+\label{fig:width}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{In the middle layers width does dilute the noise.} The cosine falls with width about as fast as for random vectors: as width to the power $-0.46$ [$-0.51$, $-0.37$] at the layer matched to 13, where chance gives $-0.5$.
+\item \textbf{In the first layers it does so less,} with a power of $-0.21$ and $-0.24$ at the layers matched to 6 and 10, where the cosine is near chance in every size.
+\item \textbf{By the late layers the advantage is mostly gone.} The power is $-0.30$ [$-0.37$, $-0.22$] at 18 and $-0.13$ [$-0.19$, $-0.06$] at 21. There the wording has been read into what decides the answer, and that part is not diluted.
+\item \textbf{The answer does not benefit.} Per unit of gradient length, a rewording moves the score as far in the widest model as in the narrowest (power $-0.02$ [$-0.09$, $0.06$]).
+\item \textbf{Depth is not the explanation.} Qwen 1.5B and 7B have the same number of layers and differ 2.3 times in width. The cosine ratio is 0.75 [0.69, 0.86] at layer 13 and 1.00 [0.84, 1.12] at layer 21; random vectors would give 0.65.
+\end{itemize}
+
+One reading is that larger models use the extra dimensions for more features instead of leaving them empty, so wording has as many ways to reach the answer as before. This is not tested. Known answers, where a rewording is close to random in Gemma 2B, are the case in which width could help most; WP48 measures it. The clean test would train small models that differ only in width.
+\FloatBarrier
+
+\section{Can the noise be trained away? A pilot}
+\label{sec:train}
+
+\paragraph{The question.} A model is trained on its output. Nothing in that asks it to keep its internal state free of wording. So suppose we train a model until its answers depend less on the wording. There are two ways it could get there:
+\begin{itemize}
+\item \emph{Cleaner inside:} the states of two wordings become more alike.
+\item \emph{Ignored at the end:} the states differ as much as before, but the answer depends on the difference less.
+\end{itemize}
+We expected mostly the second.
+
+\paragraph{What was done.} We took Gemma 2B and trained three separate copies of it, each for about 300 short steps, on known-answer questions such as ``What is the capital of Peru?''. The copies differ only in what they were rewarded for:
+\begin{enumerate}
+\item \textbf{Right answer (the control).} The copy sees each question in its original wording only, and is rewarded for the answer the original model gives. It never sees a rewording. It shows what more practice alone does.
+\item \textbf{Same answer.} The copy sees the question in its original wording and with four openings, such as ``Quick question:''. In every case it is rewarded for giving the same probabilities as the original model gives for the original wording. Nothing is said about its internal state.
+\item \textbf{Same state.} The copy sees the same wordings, but is rewarded for having the same internal state, at every layer, as the original model has for the original wording. Nothing is said about its answer.
+\end{enumerate}
+All three were then tested on 240 questions they had not been trained on. To see how far the training carries, three of the openings, the second phrasing and some whole kinds of question were also kept out of training. This was done four times, with a different choice held out each time.
+
+\paragraph{How to read Table~\ref{tab:train}.} Each number compares the trained copy with the model before training. The \emph{noise inside} is how far the state moves when the wording changes. The \emph{movement of the answer} is how far the score moves. The \emph{response} is the second divided by the first: how strongly the answer reacts to a given amount of noise. So
+\[
+\text{movement of the answer}=\text{noise inside}\times\text{response},
+\]
+and a fall in movement can be traced to one or the other. The \emph{margin} says how sure the model is, and is separate from both.
+
+\begin{table}[ht]
+\centering
+\caption{Gemma 2B after three kinds of training, as a multiple of its value before (1 means no change). New questions of the trained kinds, all openings; noise at layer 22, last token. Averages over questions on a logarithmic scale.}
+\label{tab:train}
+\small
+\begin{tabular}{lccccc}
+\toprule
+ & Noise & Response & Movement & & Flips \\
+Rewarded for & inside & to noise & of the answer & Margin & (3.7\% before) \\
+\midrule
+Right answer (control) & 0.94 & 1.41 & 1.33 & 1.90 & 2.2\% \\
+Same answer & 0.72 & 0.79 & 0.57 & 0.85 & 2.4\% \\
+Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What each copy did.}
+\begin{enumerate}
+\item \textbf{Right answer: surer, but no cleaner.} The noise inside is almost unchanged (0.94). The margin nearly doubles, and flips fall because answers are now farther from the edge. The answer even moves more under rewording than before. Ordinary training on answers leaves the wording where it was. (This was noticed after the fact.)
+\item \textbf{Same answer: partly cleaner, partly ignored.} The answer moves about half as far (0.57). Both ways are used: there is less noise inside (0.72) and the answer reacts less to what is left (0.79). By the measure fixed in advance, 57\% [52, 63] of the improvement comes from the cleaner state. That was a surprise: nothing asked for a cleaner state.
+\item \textbf{Same state: clean, and the answer follows.} The noise falls to about a quarter (0.27), and the movement of the answer falls by the same factor. The answer reacts to noise as before; there is just less of it.
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.66\textwidth]{rewording_training.png}
+\caption{Noise of wording inside the three trained copies, by layer, as a share of its value before training. Same questions and openings as Table~\ref{tab:train}.}
+\label{fig:train}
+\end{figure}
+
+\paragraph{Where the cleaning happens.} Figure~\ref{fig:train} shows it by layer. The copy trained for the same answer still takes in the wording: at layer 6 it has 96\% of the noise. It removes it on the way up, to 72\% at layer 22. The copy trained for the same state blocks it in the first few layers.
+
+\paragraph{Does it help in practice?} Not clearly.
+\begin{itemize}
+\item \textbf{Flips.} No difference between the copy trained for the same answer and the control is shown. Its answers move less, but it is also less sure of them, and the two effects roughly cancel. The copy trained for the same state flips least, except under the second phrasing, where all three are alike.
+\item \textbf{How far it carries.} The ``same answer'' training keeps about two thirds of its effect for openings and kinds of question it never saw, a third for the second phrasing, and almost nothing (6\%) for refusal prompts. So it mostly learned to discount openings, not wording in general.
+\item \textbf{Side effects.} Accuracy on known answers did not fall in any copy. The copy trained for the same state changed most elsewhere: of 120 borderline requests, the share on the refusing side went from 50\% to between 42 and 47\%.
+\end{itemize}
+
+\paragraph{What to take from it.} Rewarding right answers does not clean the state; rewarding consistency does, in part and late in the network. This is one model, with a small adapter and one kind of rewording. No conclusion of this report rests on it.
 \FloatBarrier
 
 \section{Other ways to change the prompt (refusal, Gemma 2B only)}
@@ -303,39 +402,6 @@ Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 
 \paragraph{A longer passage in front.} One neutral sentence of 8 tokens does about as much as 512 tokens. At 128 tokens neutral text lowers the refusal score of refused prompts ($-2.17$ [$-2.95$, $-1.41$]); for answered ones the interval just includes zero ($-0.79$ [$-1.56$, $0.02$]). Judged by the full reply, though, a fall in the refusal rate is not shown ($-0.07$ [$-0.17$, $0.04$]), partly because more of the refusals then begin with a word other than ``I''.
 
-\paragraph{Optimized suffixes.} Ten tokens searched to flip the score do so without being amplified: from the middle of the model to its last layer the change shrinks to 0.63 of its size on refused prompts and 0.81 on answered ones. A free change of the input numbers, not tied to real tokens, grows 25 times. Tokens can reach the growing directions if they are searched for that (1.22 times [1.07, 1.47] on answered prompts). So ``not amplified'' is a statement about ordinary wording.
-
-\section{Can the noise be trained away? A pilot}
-\label{sec:train}
-
-Training rewards the output, so a model might learn to ignore the wording at the end and leave it in its internal state. To test this, Gemma 2B was trained in three ways on questions it already knew, and measured on questions, openings and phrasings held out in turn (Table~\ref{tab:train}).
-
-\begin{table}[ht]
-\centering
-\caption{Gemma 2B after three kinds of training. Noise is the difference made by the wording relative to the state, at the last token and layer 22. The first three columns are for all openings and trained kinds of question; flips are for openings not trained on.}
-\label{tab:train}
-\small
-\begin{tabular}{lcccc}
-\toprule
-Trained & Noise & Margin & Effect of rewording & Flips (3.5\% before) \\
-\midrule
-on right answers (control) & $-6\%$ & $\times 1.9$ & $\times 1.3$ & 2.0\% \\
-to answer alike in every wording & $-28\%$ & $\times 0.85$ & $\times 0.57$ & 2.8\% \\
-to have the same state in every wording & $-73\%$ & $\times 1.0$ & $\times 0.27$ & 1.1\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{itemize}
-\item \textbf{Trained to answer alike, the model does clean its state, in part and late.} Less noise in the state at layer 22 accounts for 0.57 [0.52, 0.63] of the smaller effect of rewording, but at layer 6 for only 0.08. We had expected most of it to come from reading the state less.
-\item \textbf{Trained on right answers, it becomes surer and leaves the wording in the state.} This was noticed after the fact.
-\item \textbf{Consistency training does not lower flips more than the control} (difference $+0.8$ points [$-0.6$, $2.2$] on new openings, computed after the fact), because it also lowers the margin. Training the state itself lowers flips more than training for consistency there ($-1.7$ [$-3.1$, $-0.5$]), but not under a second phrasing.
-\item \textbf{It carries over} to new openings and new kinds of question (0.68 of the effect), in part to a second phrasing (0.36), and hardly to refusal (0.06).
-\end{itemize}
-
-This is one model with a small adapter. No conclusion of this report rests on it.
-\FloatBarrier
-
 \section{What the results do not show}
 \label{sec:limits}
 
@@ -343,8 +409,8 @@ This is one model with a small adapter. No conclusion of this report rests on it
 \item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome. Asking Gemma 2B for a Yes or No instead was tried in two forms and did worse: it separates refused from answered prompts with a ranking probability of 0.82 and 0.78, against 0.95 for ``I''. The added instruction changes the behaviour itself: with the second form, 64 of 110 prompts that are normally refused were answered.
 \item \textbf{Two model families,} and short prompts.
 \item \textbf{Prompts made or chosen here.} The refusal prompts were selected on Gemma 2B. The benchmark questions are public, and the models have probably seen many of them in their original wording; their rewordings were written by a language model.
-\item \textbf{Prediction is not cause.} Steepness predicts the spread; it was not changed on its own to see whether the spread follows.
-\item \textbf{Checking so far.} The main numbers were recomputed by the planning session with separate code, from stored outputs. The exceptions are, in Section~\ref{sec:steep}, the share of growth, the comparison with the trained probe, the transfer between benchmarks, and few directions in the seven further models. The model runs were not repeated. No person has reproduced them yet.
+\item \textbf{Directions and linearity rest mostly on refusal.} For known answers they were measured in Gemma 2B only, at the template tokens or the last one, and partly after the fact. For multiple choice they have not been measured.
+\item \textbf{Checking so far.} The main numbers were recomputed by the planning session with separate code, from stored outputs. Not recomputed: few directions in the seven further models, the share of growth in Section~\ref{sec:linear}, and the first looks marked exploratory in Sections~\ref{sec:directions}, \ref{sec:linear} and~\ref{sec:size}. The model runs were not repeated. No person has reproduced them yet.
 \end{itemize}
 
 \section{What comes next}
@@ -352,18 +418,18 @@ This is one model with a small adapter. No conclusion of this report rests on it
 
 \begin{table}[ht]
 \centering
-\caption{Open work, in the order it matters for this story. The state is that of the evening of 29 December.}
+\caption{Open work, in the order it matters for this story, on the evening of 29 December.}
 \label{tab:next}
 \small
-\begin{tabular}{p{0.09\textwidth}p{0.52\textwidth}p{0.29\textwidth}}
+\begin{tabular}{p{0.09\textwidth}p{0.56\textwidth}p{0.25\textwidth}}
 \toprule
 Package & Question & State \\
 \midrule
-WP45 & Does a network remove the noise of wording or raise the meaning above it, and does that change with size? Fourteen models & running; not analysed \\
+WP45 & Does a network remove the noise of wording or raise the content above it, and does that change with size? Fourteen models & model runs done; labels and analysis open \\
+WP48 & Directions, linearity and width for known answers and multiple choice, as for refusal here & specified; needs approval \\
 WP30 & How much of the shrinking is cancellation, and how much dilution? & specified; an hour on the Mac \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & specified; cluster \\
-WP47 & Does the training pilot hold in other models? & to be decided \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -371,8 +437,8 @@ WP47 & Does the training pilot hold in other models? & to be decided \\
 \paragraph{What could change the story.}
 \begin{itemize}
 \item If WP45 finds that some models do remove the noise of wording, the account of how it is handled differs between models.
-\item If it finds no trend with size, the larger margins and lower steepness of the larger models have to be explained at the output.
-\item If WP41 finds a real disagreement with published measures, the second finding has to be understood again before it is claimed.
+\item If WP48 finds known answers or multiple choice far from linear in other models, linear response is a statement about refusal.
+\item If WP48 finds that width does dilute the noise for known answers, part of the sturdiness of larger models has a simple geometric reason.
 \end{itemize}
 
 \appendix
@@ -382,27 +448,28 @@ Paths are in the analysis project, under \code{results/}.
 
 \begin{center}
 \small
-\begin{tabular}{p{0.40\textwidth}p{0.52\textwidth}}
+\begin{tabular}{p{0.44\textwidth}p{0.48\textwidth}}
 \toprule
 Result & Source \\
 \midrule
 Table~\ref{tab:example} & \code{38\_known\_answers\_scale/2b/scores.csv} \\
-Table~\ref{tab:quarters}, Figure~\ref{fig:margin}, Table~\ref{tab:gain}, Figure~\ref{fig:spread} & \code{39\_prediction\_test/} (\code{refusal.csv}, \code{known.csv}) \\
-Checks made after the fact in Sections~\ref{sec:steep} and~\ref{sec:size} & \code{PLAN.md}, planner's note of 29 December on WP38 and WP39 \\
 Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33\_null\_models/} \\
 Growth in random networks & \code{33b\_random\_network\_growth/} \\
-Figure~\ref{fig:growth}b, comparison with published measures & \code{32\_growth\_literature/} (\code{last\_token\_spread.json}, \code{last\_token\_growth.json}) \\
-Table~\ref{tab:types} & \code{39b\_flip\_tables/} \\
-Number against name questions, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
-Refusal flips by model size & \code{39\_prediction\_test/}, \code{29\_size\_ladder/} \\
-Few directions, growth for known answers & \code{42\_what\_rewordings\_reach/} \\
-Benchmark questions & \code{40\_standard\_benchmark/} (\code{questions.csv}) \\
-Training pilot & \code{47\_consistency\_training/}; flips against the control: \code{PLAN.md}, planner's note of 29 December on WP40, WP42 and WP47 \\
-Added sentences and passages & \code{27\_coherent\_perturbations/} \\
-Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
-One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
+Figure~\ref{fig:growth}b & \code{32\_growth\_literature/} \\
+Growth for known answers; gradients over few directions & \code{42\_what\_rewordings\_reach/} \\
 First look at wording against content & \code{45a\_wording\_against\_meaning\_first\_look/} \\
-Literature search & \code{12\_literature/addendum\_2026-12-29.md} \\
+Figure~\ref{fig:collective}, amplified directions & \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
+Refusal direction & \code{03\_refusal\_direction/}, \code{06c\_gradient\_direction/} \\
+Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_directions\_first\_look/} \\
+Linearity of rewordings and random vectors; maps & \code{11\_linear\_range/}, \code{20\_decision\_point/} \\
+Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
+Tables~\ref{tab:quarters} and~\ref{tab:types}, Figure~\ref{fig:margin} & \code{39\_prediction\_test/}, \code{39b\_flip\_tables/}, \code{40\_standard\_benchmark/} \\
+Numbers against names, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
+Table~\ref{tab:sizebench} & \code{40\_standard\_benchmark/questions.csv} \\
+Linearity by size & \code{18\_scale/}, \code{29\_size\_ladder/} \\
+Training pilot & \code{47\_consistency\_training/} \\
+Added sentences and passages & \code{27\_coherent\_perturbations/} \\
+One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -413,15 +480,12 @@ The longer account of refusal in Gemma 2B, with its mechanism, is \code{main.tex
 \bibitem{gemma2} Gemma Team, Google DeepMind, ``Gemma 2: Improving open language models at a practical size,'' arXiv:2408.00118 (2024).
 \bibitem{qwen} Qwen Team, ``Qwen2.5 technical report,'' arXiv:2412.15115 (2024).
 \bibitem{yellin} R.~Yellin Bergovoy, Y.~David and D.~Gower, ``Rate, class, and the missing conserved quantity in language models: contraction, metastability and a measured memory horizon,'' arXiv:2612.07486 (2026).
+\bibitem{arditi} A.~Arditi et al., ``Refusal in language models is mediated by a single direction,'' arXiv:2406.11717 (2024).
 \bibitem{labiosa} N.~Labiosa, D.~Buff, E.~Nayak and E.~Donno, ``Sensitivity, Causality, and Repair Dissociate: A Layer-Wise Analysis of Perturbation Robustness and Its Scaling,'' arXiv:2608.03842 (2026).
 \bibitem{liuchu} Y.~Liu and C.~Chu, ``Understanding the Prompt Sensitivity,'' arXiv:2604.18389 (2026).
 \bibitem{han} S.-T.~Han, R.~Rizk and K.~Santosh, ``Fragile Reasoning: A Mechanistic Analysis of LLM Sensitivity to Meaning-Preserving Perturbations,'' arXiv:2604.01639 (2026).
-\bibitem{datta} Datta, Kumar, Barnes and Fletcher, ``A Geometrical Approach to Finding Difficult Examples in Language,'' TAG workshop at ICML 2022, PMLR 196; arXiv:2010.07212.
-\bibitem{semgrad} Li, Lv, Li, Zhang and Liu, ``SemGrad,'' ICML 2026, arXiv:2605.04638.
-\bibitem{wen} Wen et al., ``Uncertainty Localization in LLM Reasoning via Embedding Perturbations,'' arXiv:2602.02427 (2026).
 \bibitem{arc} P.~Clark et al., ``Think you have solved question answering? Try ARC, the AI2 Reasoning Challenge,'' arXiv:1803.05457 (2018).
 \bibitem{mmlu} D.~Hendrycks et al., ``Measuring massive multitask language understanding,'' ICLR 2021, arXiv:2009.03300.
-\bibitem{mishra} Mishra, Sharma and Kumar, ``Confidence Without Cause,'' arXiv:2611.19403 (2026).
 \end{thebibliography}
 
 \end{document}
