@@ -1,6 +1,6 @@
-"""Draw figures/rewording_collective.png, Gemma-2-2b-it: size of a rewording (a) and of added perturbations on refusal prompts (b), questions
-with a known answer (c) and benchmark questions (d), over all tokens, by layer. Reads results/09c_overview_figure/summary.json (refusal) and
-results/48b_growth_by_layer/ (summary.json and edits_known.json: known answers; summary_public.json and edits_public.json: benchmarks).
+"""Draw figures/rewording_collective.png. Top: Gemma-2-2b-it, bottom: Qwen2.5-32B-Instruct. First column: size of a small edit; the others:
+size of added perturbations on refusal prompts, questions with a known answer and benchmark questions; over all tokens, by layer. Reads
+results/09c_overview_figure/summary.json, results/48b_growth_by_layer/ (Gemma) and results/48e_curves_by_layer/qwen32b.json (Qwen).
 
     python figures/src/make_rewording_collective_figure.py /path/to/LLM_instabilities figures/rewording_collective.png
 """
@@ -10,37 +10,39 @@ from _paper_style import LW, TEXTWIDTH, bare, plt, save, setup
 
 root, out = setup()
 load = lambda p: json.load(open(root / "results" / p))
-s = load("09c_overview_figure/summary.json")
-b = "48b_growth_by_layer/"
-known, public, e_known, e_public = (load(b + f) for f in ("summary.json", "summary_public.json", "edits_known.json", "edits_public.json"))
-PURPLE, BLUE, TEAL, ORANGE, GREEN, GREY = "#5b4a9e", "#1f77b4", "#c9a227", "#d95f02", "#1baf7a", "0.4"
-fig, axes = plt.subplots(2, 2, figsize=(TEXTWIDTH, 5.6))
-a = axes[0, 0]
-for d, name, col in ((s["left"], "refusal", PURPLE), (e_known, "known answers", BLUE), (e_public, "benchmarks", TEAL)):
-    lo, med, hi = d["ratio_q25_median_q75"]
-    a.fill_between(d["layers"], lo, hi, color=col, alpha=0.14, lw=0)
-    a.plot(d["layers"], med, color=col, lw=LW, label=name)
-    print(name, "last", round(med[-1], 2))
-a.axhline(1, color="0.35", lw=1, ls="--")
-a.set(xlabel="layer", ylabel="relative size (start = 1)", ylim=(0, 1.75), xlim=(-1, 25.5), title="(a) rewordings")
-a.set_xticks([-1, 5, 10, 15, 20, 25], ["emb.", "5", "10", "15", "20", "25"])
-a.set_yticks([0, 0.5, 1, 1.5])
-a.legend(loc="upper right", fontsize=9, labelspacing=0.1)
-bare(a)
-panels = ((axes[0, 1], "(b) added, refusal", s["right"], ("grad_seq", "edit", "incoh_cov")), (axes[1, 0], "(c) added, known answers", known, ("grad", "edit", "cov")),
-          (axes[1, 1], "(d) added, benchmarks", public, ("grad", "edit", "cov")))
-for ax, title, d, keys in panels:
-    for k, name, col, ls in zip(keys, ("along the gradient", "along a real rewording", "random"), (ORANGE, GREEN, GREY), ("-", "-", "--")):
-        lo, med, hi = d["rgain_seq_q25_median_q75"][k]
-        ax.fill_between(d["layers"], lo, hi, color=col, alpha=0.18, lw=0)
-        ax.plot(d["layers"], med, color=col, ls=ls, lw=LW, label=name)
-        print(title, name, "largest", round(max(med), 2), "last", round(med[-1], 2))
-    ax.axhline(1, color="0.35", lw=1, ls="--")
-    ax.set(yscale="log", ylim=(0.08, 14), xlim=(6, 25.5), xlabel="layer", title=title)
-    ax.set_xticks([6, 10, 15, 20, 25])
-    ax.set_yticks([0.1, 1, 10], ["0.1", "1", "10"])
-    ax.minorticks_off()
-    bare(ax)
-axes[1, 0].set_ylabel("relative size (start = 1)")
-fig.legend(*axes[0, 1].get_legend_handles_labels(), loc="outside lower center", ncols=3, fontsize=9)
+s, b = load("09c_overview_figure/summary.json"), "48b_growth_by_layer/"
+q = load("48e_curves_by_layer/qwen32b.json")["sets"]
+models = (("Gemma 2B", (s["left"], load(b + "edits_known.json"), load(b + "edits_public.json")), (s["right"], load(b + "summary.json"), load(b + "summary_public.json")), (0, 10, 20)),
+          ("Qwen 32B", tuple(q[k]["edits"] for k in "RKP"), tuple(q[k] for k in "RKP"), (0, 30, 60)))
+PURPLE, BLUE, GOLD, ORANGE, GREEN, GREY = "#5b4a9e", "#1f77b4", "#c9a227", "#d95f02", "#1baf7a", "0.4"
+KIND = (("refusal", PURPLE), ("known answers", BLUE), ("benchmarks", GOLD))
+fig, axes = plt.subplots(2, 4, figsize=(TEXTWIDTH, 4.7), width_ratios=(1.25, 1, 1, 1))
+for r, (model, edits, pushes, ticks) in enumerate(models):
+    a = axes[r, 0]
+    for d, (name, col) in zip(edits, KIND):
+        lo, med, hi = d["ratio_q25_median_q75"]
+        a.fill_between(d["layers"], lo, hi, color=col, alpha=0.12, lw=0)
+        a.plot(d["layers"], med, color=col, lw=LW, label=name)
+        print(model, name, "one before last", round(med[-2], 2), "last", round(med[-1], 2))
+    a.axhline(1, color="0.35", lw=1, ls="--")
+    a.set(ylabel=f"{model}\nrelative size", ylim=(0, 1.75), xticks=ticks, yticks=[0, 0.5, 1, 1.5])
+    bare(a)
+    for ax, d, (name, _) in zip(axes[r, 1:], pushes, KIND):
+        for ks, col, ls, lab in ((("grad", "grad_seq"), ORANGE, "-", "along the gradient"), (("edit",), GREEN, "-", "along a real rewording"), (("cov", "incoh_cov"), GREY, "--", "random")):
+            x = d["rgain_seq_q25_median_q75"]
+            lo, med, hi = x[next(k for k in ks if k in x)]
+            ax.fill_between(d["layers"], lo, hi, color=col, alpha=0.18, lw=0)
+            ax.plot(d["layers"], med, color=col, ls=ls, lw=LW, label=lab)
+            print(model, name, lab, "largest", round(max(med), 2), "one before last", round(med[-2], 2), "last", round(med[-1], 2))
+        ax.axhline(1, color="0.35", lw=1, ls="--")
+        ax.set(yscale="log", ylim=(0.08, 14), xticks=ticks[1:])
+        ax.set_yticks([0.1, 1, 10], ["0.1", "1", "10"] if ax is axes[r, 1] else [])
+        ax.minorticks_off()
+        bare(ax)
+for ax, t in zip(axes[0], ("(a) rewordings", "(b) refusal", "(c) known", "(d) benchmarks")):
+    ax.set_title(t)
+for ax in axes[1]:
+    ax.set_xlabel("layer")
+(h1, l1), (h2, l2) = axes[0, 0].get_legend_handles_labels(), axes[0, 1].get_legend_handles_labels()
+fig.legend(h1 + h2, l1 + l2, loc="outside lower center", ncols=2, fontsize=9.5)
 save(fig, out)
