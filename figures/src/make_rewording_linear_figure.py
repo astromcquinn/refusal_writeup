@@ -1,41 +1,51 @@
 """Draw figures/rewording_linear.png: is the change of the answer linear in the difference between two wordings? Gemma-2-2b-it, template
-positions (results/48a_directions_first_look of the analysis project). Usage:
+positions. Refusal: results/48a_directions_first_look; known answers and benchmarks: results/48g_linearity_by_score of the analysis project,
+with the score between the two answers that compete at the original wording. Usage:
 
     python figures/src/make_rewording_linear_figure.py /path/to/LLM_instabilities figures/rewording_linear.png
 """
 import json
 
 import numpy as np
+from matplotlib.lines import Line2D
 
 from _paper_style import LW, TEXTWIDTH, bare, plt, save, setup
 
 root, out = setup()
-res = root / "results" / "48a_directions_first_look"
-PURPLE, BLUE, ORANGE = "#5b4a9e", "#1f77b4", "#d95f02"
-ref, known = (json.load(open(res / f"{n}.json"))["layers"] for n in ("refusal", "known"))
-L = [int(x) for x in ref]
-fig, axes = plt.subplots(1, 3, figsize=(TEXTWIDTH, 2.9), width_ratios=(1.15, 1, 1))
-ax = axes[0]
-for name, colour, get in (("refusal", PURPLE, lambda x: ref[x]["corr"]), ("known, opening added", BLUE, lambda x: known[x]["openings"]["corr"]), ("known, second phrasing", ORANGE, lambda x: known[x]["second phrasing"]["corr"])):
-    e = [get(str(x)) for x in L]
-    ax.fill_between(L, *zip(*[v["ci"] for v in e]), color=colour, alpha=0.18, lw=0)
-    ax.plot(L, [v["value"] for v in e], color=colour, lw=LW, label=name)
-ax.set(xlabel="layer", ylabel="predicted vs. actual", ylim=(-0.25, 1), title="(a) correlation")
-ax.set_xticks([0, 10, 20])
+res = root / "results"
+PURPLE, BLUE, GOLD = "#5b4a9e", "#1f77b4", "#c9a227"
+LIGHT = {BLUE: "#9ecae1", GOLD: "#ead9a0"}
+ref = json.load(open(res / "48a_directions_first_look" / "refusal.json"))["layers"]
+new = json.load(open(res / "48g_linearity_by_score" / "summary.json"))["sets"]
+fig, axes = plt.subplots(2, 2, figsize=(TEXTWIDTH * 0.86, 5.6))
+ax = axes[0, 0]
+curves = [(PURPLE, "-", {int(l): v["corr"]["value"] for l, v in ref.items()}, {int(l): v["corr"]["ci"] for l, v in ref.items()})]
+for which, c in (("K", BLUE), ("P", GOLD)):
+    for cls, style in (("small", "-"), ("large", "--")):
+        v = {int(l): x["held"]["corr"] for l, x in new[which][cls]["layers"].items()}
+        curves.append((c, style, {l: x[0] for l, x in v.items()}, {l: x[1:] for l, x in v.items()}))
+for c, style, mid, ci in curves:
+    L = sorted(mid)
+    ax.fill_between(L, *zip(*[ci[l] for l in L]), color=c, alpha=0.13, lw=0)
+    ax.plot(L, [mid[l] for l in L], style, color=c, lw=LW)
+ax.set(xlabel="layer", ylabel="predicted vs. actual", ylim=(-0.25, 1.02), title="(a) correlation")
+ax.set_xticks([0, 5, 10, 15, 20, 25])
 ax.set_yticks([0, 0.5, 1])
 bare(ax)
-r, k = np.load(res / "points_refusal.npz"), np.load(res / "points_known.npz")
-for ax, title, sets, lim in ((axes[1], "(b) refusal, layer 15", ((r["pred_15"], r["change"], PURPLE),), 8),
-                             (axes[2], "(c) known, layer 21", ((k["pred_21"][:, 7:].ravel(), k["change"][:, 7:].ravel(), ORANGE), (k["pred_21"][:, :7].ravel(), k["change"][:, :7].ravel(), BLUE)), 8)):
+r, p = np.load(res / "48a_directions_first_look" / "points_refusal.npz"), np.load(res / "48g_linearity_by_score" / "points.npz")
+part = lambda w, c: (p[f"{w}_pred_21"][:, p[f"{w}_{c}"]].ravel(), p[f"{w}_held"][:, p[f"{w}_{c}"]].ravel())
+for ax, title, sets in ((axes[0, 1], "(b) refusal, layer 15", ((r["pred_15"], r["change"], PURPLE),)),
+                        (axes[1, 0], "(c) known answers, layer 21", ((*part("K", "large"), LIGHT[BLUE]), (*part("K", "small"), BLUE))),
+                        (axes[1, 1], "(d) benchmarks, layer 21", ((*part("P", "large"), LIGHT[GOLD]), (*part("P", "small"), GOLD)))):
+    lim = 8
     for x, y, c in sets:
-        ax.scatter(x, y, s=4, c=c, alpha=0.35, linewidths=0)
-        print(title, "outside the frame", int(((abs(x) > lim) | (abs(y) > lim)).sum()), "of", len(x))
+        ax.scatter(x, y, s=5, c=c, alpha=0.5, linewidths=0)
+        print(title, c, "outside the frame", int(((abs(x) > lim) | (abs(y) > lim)).sum()), "of", len(x))
     ax.plot([-lim, lim], [-lim, lim], color="0.25", lw=1, ls="--")
-    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), title=title, xlabel="predicted change")
-    ax.set_aspect("equal")
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), title=title, xlabel="predicted change", ylabel="actual change")
     ax.set_xticks([-5, 0, 5])
     ax.set_yticks([-5, 0, 5])
     bare(ax)
-axes[1].set_ylabel("actual change")
-fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=3, fontsize=9)
+fig.legend([Line2D([], [], color=c, lw=LW) for c in (PURPLE, BLUE, GOLD)] + [Line2D([], [], color="0.35", lw=LW, ls=s) for s in ("-", "--")],
+           ["refusal", "known answers", "benchmarks", "small edit or opening", "full rephrasing"], loc="outside lower center", ncols=3, fontsize=9.5)
 save(fig, out)

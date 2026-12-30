@@ -29,13 +29,13 @@ The same request can be worded in many ways that mean the same. The choice is ar
 \begin{enumerate}
 \item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks over the whole prompt, and this is learned in training. At the last token it mostly stays, and the content gains on it: a small difference that changes the answer starts far below the wording and ends above it, in every one of 13 test models. Larger models do this better for known answers and benchmarks (Section~\ref{sec:growth}).
 \item \textbf{It mostly points where the answer does not look.} The model has directions along which a tiny push changes the answer and is amplified. Rewordings hardly touch them. For known answers a rewording is aligned with them only slightly better than a random vector. For refusal it is aligned far better, because wording and meaning move the state along the same directions there (Section~\ref{sec:directions}).
-\item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal and for questions with an opening added. It is less linear when the question itself is rephrased (Section~\ref{sec:linear}).
+\item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal, benchmark questions and known answers with an opening added. It is less linear when a question with a known answer is rephrased (Section~\ref{sec:linear}).
 \item \textbf{Whether an answer flips is then a matter of how close it was to the edge} (Section~\ref{sec:flips}).
 \item \textbf{Larger models flip less on known answers and benchmarks.} Their margins are larger or their gradients shorter. On refusal prompts, where it was measured, they are not more linear, and extra width does not dilute the effect of wording on the answer (Section~\ref{sec:size}).
 \item \textbf{Training can remove part of the noise} if the model is asked to answer alike in every wording. This is a pilot in one model (Section~\ref{sec:train}).
 \end{enumerate}
 
-The largest gap is that directions and linearity are well studied for refusal, only begun for known answers, and barely begun for multiple choice. That run is under way (WP48, Section~\ref{sec:next}).
+The largest gap is that directions and linearity are well studied for refusal, only begun for known answers, and barely begun for multiple choice. That run is done and under review (WP48, Section~\ref{sec:next}).
 
 \clearpage
 \section{What was measured}
@@ -92,7 +92,7 @@ Only special directions are amplified & 8 models & Gemma 2B; \emph{WP48} & Gemma
 Alignment of a rewording with the gradient & far above chance, 8 models & slightly above, Gemma 2B; \emph{WP48} & \emph{WP48} \\
 Gradients share few directions & yes, 8 models & \textbf{no}, Gemma 2B; \emph{WP48} & \emph{WP48} \\
 Wording and content share directions & mostly, Gemma 2B & little, Gemma 2B; \emph{WP48} & \emph{WP48} \\
-The answer responds linearly & 8 models & Gemma 2B; \emph{WP48} & \emph{WP48} \\
+The answer responds linearly & 8 models & Gemma 2B; \emph{WP48} & Gemma 2B; \emph{WP48} \\
 Flips happen near the edge & 8 models & 4 models & 4 models \\
 Larger models flip less & no clear trend & 2 of 2 pairs & 2 of 2 pairs \\
 \bottomrule
@@ -201,18 +201,19 @@ A change of the state matters for the answer only through its component along th
 \]
 The gradient is taken at the original wording only, so the right-hand side can be compared with what the other wordings actually do. Figure~\ref{fig:linear} does so at the template tokens, in Gemma 2B.
 
-\begin{figure}[ht]
+\begin{figure}[!htb]
 \centering
-\includegraphics[width=\textwidth]{rewording_linear.png}
-\caption{Linear prediction against the actual change of the score, Gemma 2B, 2{,}400 rewordings of 120 refusal prompts and 3{,}375 of 225 questions. (a) Correlation by layer, with 95\% intervals. (b, c) One point per rewording; the dashed line is equality. The known-answer curves are exploratory.}
+\includegraphics[width=0.86\textwidth]{rewording_linear.png}
+\caption{Linear prediction against the actual change of the score, Gemma 2B, 2{,}400 rewordings of 120 refusal prompts, 2{,}745 of 183 questions with a known answer and 2{,}522 of 194 benchmark questions. (a) Correlation by layer, with 95\% intervals. (b--d) One point per rewording, darker for small edits and added openings; the dashed line is equality. For the questions the score is between the two answers that compete at the original wording. Panels (c), (d) and their curves are exploratory.}
 \label{fig:linear}
 \end{figure}
 
 \begin{itemize}
 \item \textbf{Refusal: linear from the middle of the network.} At layer 15 the correlation is 0.92 [0.90, 0.93] and the slope 0.99 [0.91, 1.08], and 99\% of the larger changes have the right sign. In the other seven models the correlation at 0.7 of the depth is 0.82 to 0.89.
-\item \textbf{Known answers with an opening added: as linear, a few layers later.} The correlation is 0.73 at layer 15, 0.87 at layer 18 and 0.89 [0.84, 0.93] at layer 21, with slope 0.92.
-\item \textbf{The second phrasing: less so.} The correlation is 0.61 [0.50, 0.74] at layer 21 and the slope 0.63: the linear prediction overshoots. It reaches 0.78 at the last layer. The two answers that compete can change between phrasings, which a gradient taken at one of them cannot see. This has not been tested.
-\item \textbf{Within one question it is harder.} The numbers above include differences between questions. For the 15 rewordings of one question against each other, the correlation at layer 21 is 0.61 for known answers, against 0.86 for refusal.
+\item \textbf{Benchmarks: as linear as refusal, or more, a few layers later.} At layer 21 the correlation is 1.00 [0.99, 1.00] for a small edit and 0.97 [0.96, 0.98] for a full rephrasing, with slopes 1.03 and 1.07. At layer 13 it is still 0.42 and 0.42.
+\item \textbf{Known answers: less so, above all when rephrased.} At layer 21 the correlation is 0.91 [0.81, 0.98] with an opening added and 0.83 [0.76, 0.91] for the second phrasing, where the slope is 0.68: the linear prediction overshoots. In all eight models benchmarks are more linear than known answers for small changes, and in seven for full rephrasings (WP48, not yet reviewed).
+\item \textbf{One reason is that the rival changes.} The score compares the right answer with its strongest rival. Figure~\ref{fig:linear} keeps the rival of the original wording. In a known answer any token can be the rival, and it changes in 15\% of the openings and 41\% of the rephrasings. If each wording is scored against its own rival, the correlation for known answers falls to 0.68 and 0.65. In a benchmark question the rivals are always the other three letters: the rival changes in 4\% and 20\%, and the correlation is 0.99 and 0.88. This does not explain the overshoot, which remains with the rival kept.
+\item \textbf{Within one question it is harder.} The numbers above include differences between questions. For the 15 rewordings of one question against each other, the correlation at layer 21 is 0.61 for known answers, against 0.86 for refusal (225 questions, each wording against its own rival).
 \end{itemize}
 
 \paragraph{Where it is not linear.} The first layers are not: there the prediction is useless for every kind of prompt. The network turns a swapped word, a large and nonlinear change at the input, into a small and nearly linear shift later on. Over the plane through three rewordings of a refusal prompt, the score at layer 15 is close to a tilted plane, which leaves 0.8\% of its variance unexplained; at the input a plane leaves 11\%. Deep in refusal the response flattens, so a gradient taken there gives only 0.42 [0.27, 0.50] of the change that an optimized suffix makes.
@@ -375,7 +376,19 @@ We expected mostly the second.
 \item \textbf{Same answer.} The copy sees the question in its original wording and with four openings, such as ``Quick question:''. In every case it is rewarded for giving the same probabilities as the original model gives for the original wording. Nothing is said about its internal state.
 \item \textbf{Same state.} The copy sees the same wordings, but is rewarded for having the same internal state, at every layer, as the original model has for the original wording. Nothing is said about its answer.
 \end{enumerate}
-All three were then tested on 240 questions they had not been trained on. To see how far the training carries, three of the openings, the second phrasing and some whole kinds of question were also kept out of training. This was done four times, with a different choice held out each time.
+\paragraph{The losses.} Write $w_0$ for the original wording and $w$ for the wording shown. A star marks the original model, which stays frozen; $p(t\mid w)$ is the probability of token $t$ as the first token of the answer. The state after layer $L$ at template token $k$ is $h_{L,k}$. For one question in one wording, the three losses are
+\begin{align*}
+\text{right answer:}\quad & \mathcal{L}=-\log p(t^*\mid w_0), && t^*\ \text{most likely under}\ p^*(\cdot\mid w_0);\\
+\text{same answer:}\quad & \mathcal{L}=\sum_{t}\,p^*(t\mid w_0)\,\log\frac{p^*(t\mid w_0)}{p(t\mid w)}, && \text{over the whole vocabulary};\\
+\text{same state:}\quad & \mathcal{L}=\frac{1}{26\cdot 5}\sum_{L=0}^{25}\sum_{k=1}^{5}\frac{\nrm{h_{L,k}(w)-h^*_{L,k}(w_0)}^2}{\nrm{h^*_{L,k}(w_0)}^2}.
+\end{align*}
+\begin{itemize}
+\item The ``same state'' loss is the noise of this report, $\nrm{\Delta}/\nrm{h}$, squared and averaged. All 26 layers and all five template tokens (those that follow the user's text) count equally. States can be compared there because these tokens are the same in every wording. States at the words of the question itself are not constrained.
+\item In ``same answer'' and ``same state'', $w$ runs over the original and the four openings. With $w=w_0$ both losses are zero before training, and then hold the copy to the original model. Without a fixed target, a model could make all states alike by losing the content too.
+\item Each copy was trained on 302 to 332 questions, so on 1{,}510 to 1{,}660 prompts for the last two. Each step lowers the mean loss over 16 of them. Only small added matrices are trained (a rank-8 adapter in all layers; AdamW). The learning rate was chosen on separate questions: $3\times10^{-5}$ for the first two copies and $10^{-4}$ for ``same state''. So the copies were not trained equally hard.
+\end{itemize}
+
+\paragraph{The test.} All three were then tested on 240 questions they had not been trained on. To see how far the training carries, three of the openings, the second phrasing and some whole kinds of question were also kept out of training. This was done four times, with a different choice held out each time.
 
 \paragraph{How to read Table~\ref{tab:train}.} Each number compares the trained copy with the model before training. The \emph{noise inside} is how far the state moves when the wording changes. The \emph{movement of the answer} is how far the score moves. The \emph{response} is the second divided by the first: how strongly the answer reacts to a given amount of noise. So
 \[
@@ -404,7 +417,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \begin{enumerate}
 \item \textbf{Right answer: surer, but no cleaner.} The noise inside is almost unchanged (0.94). The margin nearly doubles, and flips fall because answers are now farther from the edge. The answer even moves more under rewording than before. Ordinary training on answers leaves the wording where it was. (This was noticed after the fact.)
 \item \textbf{Same answer: partly cleaner, partly ignored.} The answer moves about half as far (0.57). Both ways are used: there is less noise inside (0.72) and the answer reacts less to what is left (0.79). By the measure fixed in advance, 57\% [52, 63] of the improvement comes from the cleaner state. That was a surprise: nothing asked for a cleaner state.
-\item \textbf{Same state: clean, and the answer follows.} The noise falls to about a quarter (0.27), and the movement of the answer falls by the same factor. The answer reacts to noise as before; there is just less of it.
+\item \textbf{Same state: clean, and the answer follows.} The noise falls to about a quarter (0.27). That is what its loss asks for, though here on new questions. The movement of the answer, which is not in its loss, falls by the same factor. The answer reacts to noise as before; there is just less of it.
 \end{enumerate}
 
 \begin{figure}[ht]
@@ -423,7 +436,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \item \textbf{Side effects.} Accuracy on known answers did not fall in any copy. The copy trained for the same state changed most elsewhere: of 120 borderline requests, the share on the refusing side went from 50\% to between 42 and 47\%.
 \end{itemize}
 
-\paragraph{What to take from it.} Rewarding right answers does not clean the state; rewarding consistency does, in part and late in the network. This is one model, with a small adapter and one kind of rewording. No conclusion of this report rests on it.
+\paragraph{What to take from it.} Rewarding right answers does not clean the state; rewarding consistency does, in part and late in the network. This is one model, with a small adapter, about 300 short questions and one kind of rewording. The size of the training set was not varied, so the numbers in Table~\ref{tab:train} may change with more or more varied training; the contrast between the three losses is the result. No conclusion of this report rests on it.
 \FloatBarrier
 
 \section{Other ways to change the prompt (refusal, Gemma 2B only)}
@@ -440,7 +453,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome. Asking Gemma 2B for a Yes or No instead was tried in two forms and did worse: it separates refused from answered prompts with a ranking probability of 0.82 and 0.78, against 0.95 for ``I''. The added instruction changes the behaviour itself: with the second form, 64 of 110 prompts that are normally refused were answered.
 \item \textbf{Two model families,} and short prompts.
 \item \textbf{Prompts made or chosen here.} The refusal prompts were selected on Gemma 2B. The benchmark questions are public, and the models have probably seen many of them in their original wording; their rewordings were written by a language model.
-\item \textbf{Directions and linearity rest mostly on refusal.} For known answers they were measured in Gemma 2B only, at the template tokens or the last one, and partly after the fact. For multiple choice they have not been measured.
+\item \textbf{Directions and linearity rest mostly on refusal.} For known answers they were measured in Gemma 2B only, at the template tokens or the last one, and partly after the fact. For benchmark questions, linearity and growth are now measured in Gemma 2B too; the other models are in WP48.
 \item \textbf{Checking so far.} The main numbers were recomputed by the planning session with separate code, from stored outputs. Not recomputed: few directions in the seven further models, the share of growth in Section~\ref{sec:linear}, and the first looks marked exploratory in Sections~\ref{sec:directions}, \ref{sec:linear} and~\ref{sec:size}. The model runs were not repeated. No person has reproduced them yet.
 \end{itemize}
 
@@ -456,7 +469,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 \toprule
 Package & Question & State \\
 \midrule
-WP48 & Directions, linearity and width for known answers and multiple choice, as for refusal here & running on the cluster \\
+WP48 & Directions, linearity and width for known answers and multiple choice, as for refusal here & has run, under review \\
 WP30 & How much of the shrinking is cancellation, and how much dilution? & specified; an hour on the Mac \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & specified; cluster \\
@@ -489,7 +502,7 @@ Growth for known answers; gradients over few directions & \code{42\_what\_reword
 Figure~\ref{fig:content}, wording against content & \code{45\_wording\_against\_meaning/} \\
 Figure~\ref{fig:collective}, amplified directions & \code{09c\_overview\_figure/}, \code{48b\_growth\_by\_layer/}, \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Refusal direction & \code{03\_refusal\_direction/}, \code{06c\_gradient\_direction/} \\
-Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_directions\_first\_look/} \\
+Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_directions\_first\_look/}, \code{48g\_linearity\_by\_score/} \\
 Linearity of rewordings and random vectors; maps & \code{11\_linear\_range/}, \code{20\_decision\_point/} \\
 Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
 Tables~\ref{tab:quarters} and~\ref{tab:types}, Figure~\ref{fig:margin} & \code{39\_prediction\_test/}, \code{39b\_flip\_tables/}, \code{40\_standard\_benchmark/} \\
