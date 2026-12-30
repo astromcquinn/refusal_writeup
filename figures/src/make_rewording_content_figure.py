@@ -12,7 +12,7 @@ res = root / "results" / "45_wording_against_meaning"
 rows = list(csv.DictReader(open(res / "by_model_layer.csv")))
 SIZE = {"qwen0.5b": .494, "qwen1.5b": 1.544, "qwen3b": 3.086, "qwen7b": 7.616, "qwen14b": 14.77, "qwen32b": 32.76, "gemma3-270m": .268, "gemma3-1b": 1.0, "gemma3-4b": 3.88, "gemma3-12b": 11.77, "gemma3-27b": 27.01}
 LATE = {"qwen0.5b": 20, "qwen1.5b": 24, "qwen3b": 31, "qwen7b": 24, "qwen14b": 41, "qwen32b": 55, "gemma3-270m": 15, "gemma3-1b": 22, "gemma3-4b": 29, "gemma3-12b": 41, "gemma3-27b": 54}
-BLUE, ORANGE, PURPLE, GREEN = "#1f77b4", "#d95f02", "#5b4a9e", "#1a8f6c"
+BLUE, ORANGE, PURPLE = "#1f77b4", "#d95f02", "#5b4a9e"
 fig, (ax, aw) = plt.subplots(1, 2, figsize=(TEXTWIDTH, 3.0))
 for m, name, c, ls in (("qwen0.5b", "Qwen 0.5B", ORANGE, "--"), ("qwen32b", "Qwen 32B", ORANGE, "-"), ("gemma3-270m", "Gemma 3 270M", BLUE, "--"), ("gemma3-27b", "Gemma 3 27B", BLUE, "-")):
     d = [(float(r["relative_depth"]), float(r["r"])) for r in rows if r["model"] == m and r["set"] == "K"]
@@ -20,7 +20,7 @@ for m, name, c, ls in (("qwen0.5b", "Qwen 0.5B", ORANGE, "--"), ("qwen32b", "Qwe
 ax.axhline(1, color="0.35", lw=1)
 ax.set(yscale="log", xlabel="relative depth", ylabel="wording / content", title="(a) known answers", ylim=(0.09, 14))
 ax.set_yticks([0.1, 1, 10], ["0.1", "1", "10"]); ax.minorticks_off(); ax.legend(loc="lower left", fontsize=8.5, labelspacing=0.1); bare(ax)
-for s, name, c in (("R", "refusal", PURPLE), ("P", "benchmarks", GREEN), ("K", "known answers", "#c9a227")):
+for s, name, c in (("R", "refusal", PURPLE), ("P", "benchmarks", "#c9a227"), ("K", "known answers", BLUE)):
     for fam, mk, ls in (("q", "o", "-"), ("g", "s", "--")):
         d = sorted((SIZE[r["model"]], float(r["r"])) for r in rows if r["model"] in SIZE and r["model"][0] == fam and r["set"] == s and int(r["layer"]) == LATE[r["model"]])
         aw.plot(*zip(*d), marker=mk, ms=4.5, ls=ls, color=c, lw=LW, mfc=c if fam == "q" else "white", label=name if fam == "q" else None)
