@@ -131,7 +131,7 @@ Gradients share few directions & yes, 8 models & \textbf{no}, 7 of 8 models & ye
 Wording and content share directions & mostly, 8 models & little, 7 of 8 models & about half, 8 models \\
 The answer responds linearly & 8 models & small changes, 7 of 8; large, 2 of 8 & small, 8 of 8; large, 7 of 8 \\
 Flips happen near the edge & 8 models & 4 models & 4 models \\
-Larger models flip less & no clear trend & 2 of 2 pairs & 2 of 2 pairs \\
+Larger models flip less & no clear trend & 2 of 2 pairs; falls over 6 Qwen sizes & 2 of 2 pairs; falls over 6 Qwen sizes \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -362,13 +362,18 @@ where $C$ is the covariance of the noise $\Delta$ over wordings and $\hat g$ the
 \begin{itemize}
 \item \textbf{For refusal it has a preferred direction, and it is the sensitive one.} In Gemma 2B the direction in which rewordings vary most holds 19\% of their variance and has a cosine of 0.86 with the refusal direction, up to sign.
 \item \textbf{A $C$ taken from other prompts has the right size but does not say which prompts move most.} With the prompt's own gradient and the covariance of the other 119 prompts' rewordings, the prompt's own spread along its gradient is 0.72 to 0.97 of the predicted $\sigma$. But the prediction ranks the prompts by their actual spread hardly better than the length of the gradient alone (rank correlation 0.37 against 0.31; refusal, Gemma 2B). What is missing is specific to the prompt: how its own rewordings lie on its own gradient.
-\item \textbf{For known answers and benchmarks} the same check is running on Gemma 2B (Section~\ref{sec:next}).
+\item \textbf{For known answers and benchmarks the formula holds with the question's own noise, and not with a shared one} (Gemma 2B, layer 21, exploratory; 183 and 194 questions). With the question's own $C$ the predicted $\sigma$ accounts for the differences in spread between questions: $R^2$ of the logarithms is 0.73 [0.63, 0.82] for known answers and 0.95 [0.93, 0.97] for benchmarks, and the size is right (0.98 and 0.94 of the actual spread). With $C$ taken from other questions it is 0.16 and 0.00, and 1.3 to 1.4 times too large. For known answers a $C$ from questions of the same kind does somewhat better (0.30). The length of the gradient alone says almost nothing (0.03 and 0.14), and among benchmark questions those with the longer gradient move less.
+\item \textbf{Other questions' noise is better aligned with a question's gradient than its own.} In units of chance, the alignment is 1.1 for a known answer's own rewordings and 2.8 for those of other questions; for benchmarks 4.8 and 10.5. The difference between the states of two questions is aligned better still: 3.3 and 32 times chance. So against the ordinary variation of the state, and not against a random vector, a question's own rewordings avoid its gradient: their alignment is 0.27 [0.21, 0.35] and 0.14 [0.13, 0.22] of that baseline. Which baseline is used changes how the alignment of Section~\ref{sec:directions} reads.
+\item \textbf{The fall with confidence is in the question's own noise.} For benchmarks, from the quarter nearest the edge to the farthest, the alignment of a question's own noise falls from 42 to 1.8 times chance. That of other questions' noise with the same gradients falls from 15 to 8. Near the edge a question's rewordings find its gradient better than other rewordings do; far from it, worse.
+\item \textbf{An opening is partly one vector.} The mean change that the same opening makes in other questions holds 0.33 of an opening's squared change at layer 21 (0.67 at layer 13), and 0.16 for the second phrasing. For a small edit of a benchmark question it is 0.10. That shared part predicts the change of the score poorly (correlation 0.33).
 \end{itemize}
 
 \paragraph{One gradient for all prompts?} The gradient above is taken anew for each prompt. Two published methods use one linear map for all prompts instead: a Jacobian averaged over contexts, read out through the unembedding \cite{hernandez,gurnee}. Is the prompt's own gradient needed?
 \begin{itemize}
 \item \textbf{For refusal, hardly.} At layer 15 of Gemma 2B the mean gradient of the other 119 prompts predicts the change of the score as well as the prompt's own (correlation 0.92 for both), with a slope of 1.26 against 0.99.
-\item \textbf{For known answers there is no shared gradient} (Section~\ref{sec:directions}), since each question has its own answer. A shared Jacobian could still work if it is combined with the question's own readout, the difference between the unembeddings of the two competing tokens. That is the open question, and a package for it is specified (Section~\ref{sec:next}).
+\item \textbf{For known answers there is no shared gradient} (Section~\ref{sec:directions}), since each question has its own answer. A shared Jacobian could still work if it is combined with the question's own readout, the two competing tokens. A first look takes the gradient for a question's two tokens in other questions and averages it (Gemma 2B, exploratory).
+\item \textbf{For benchmark questions that works, late in the network.} Averaged over twelve other questions, the gradient for the same two letters predicts the change of the score at layer 21 with a correlation of 0.94 for small edits and 0.95 for rephrasings, against 1.00 and 0.97 for the question's own, and slopes of 1.10 and 1.04. At layer 18 it is 0.91 with a slope of 1.5, and at layer 15 it fails (0.15 to 0.24). The plain mean of other questions' gradients, each for its own letters, gives 0.35 to 0.46.
+\item \textbf{For known answers it works about half as well.} With the same two tokens in six other questions of the same kind the correlation at layer 21 is 0.55 and 0.52, against 0.91 and 0.83 for the question's own gradient; the two gradients have a cosine of 0.54. Only at the last layer does the context stop mattering (0.97). So the context is part of how an open answer is read out, and much less so for four options. The package that tests this with an averaged Jacobian in four models is specified (Section~\ref{sec:next}).
 \item \textbf{The published results suggest where it may fail.} Hernandez et al.\ \cite{hernandez} find that an averaged Jacobian gives the right top token for capitals in 88\% of cases, but underestimates the size of a change by 2.5 to 4.3 times; names of people and companies are decoded poorly, and numbers were not tested. Gurnee et al.\ \cite{gurnee} build their lens to show what a state will be used for, not to predict the output, and it predicts the next token worse than the plain logit lens.
 \end{itemize}
 
@@ -437,12 +442,22 @@ Benchmarks, Qwen 7B & 19 & 2 & 1 & 0 \\
 \end{tabular}
 \end{table}
 
-\paragraph{Margin over spread.} Dividing the margin by the spread says how many typical rewordings away the edge is, and so how settled an answer is (Figure~\ref{fig:margin}a). For the refusal prompts the median is 1.1 to 2.3: an ordinary rewording moves the score about as far as the edge is away. For known answers it is 8 to 41. The two should not be read as ``refusal is fragile and knowledge is solid'', because the refusal prompts were picked near the edge and the questions were not. This ratio was computed for this report from stored scores, and no test of it was fixed in advance.
+\paragraph{Margin over spread.} Dividing the margin by the spread says how many typical rewordings away the edge is, and so how settled an answer is (Figure~\ref{fig:margin}, top). The spread is the root mean square change of the score from the original wording to all of its rewordings, for every kind of prompt.
+\begin{itemize}
+\item \textbf{Refusal:} the median is 1.1 to 2.3 in the eight models. An ordinary rewording moves the score about as far as the edge is away, and this hardly changes with size.
+\item \textbf{Known answers:} it rises with size in all three families, from about 2 in the smallest models (Qwen 0.5B, Gemma 3 at 270M and 1B) to 13 to 27 in the largest. Qwen 32B lies below Qwen 14B (13 against 21).
+\item \textbf{Benchmark questions:} the same, from 2 to between 12 and 18.
+\item \textbf{The share of rewordings that flip falls accordingly} (bottom row). Over the six Qwen sizes it goes from 17\% to 0.6\% for known answers and from 11\% to 2.7\% for benchmark questions; for refusal, from 14\% to 7\%, which is not a clear trend by the rule used here.
+\item \textbf{All questions count,} whether answered correctly or not. Gemma 3 270M answers 9\% of the known-answer questions correctly, so its point is about wrong answers.
+\end{itemize}
+Refusal and the questions should not be read as ``refusal is fragile and knowledge is solid'', because the refusal prompts were picked near the edge and the questions were not. No test of this ratio was fixed in advance.
+
+\emph{A correction.} Until 30 December this figure showed known answers in four models, with a median of 8 to 41. That curve used a narrower spread: the variation over the seven openings of one phrasing, without the second phrasing and around the mean instead of from the original. By the definition above the same four models give 4 to 20. With the openings alone the ratio is 1.1 to 2.9 times as large, depending on the model.
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=\textwidth]{rewording_margin.png}
-\caption{(a) Margin divided by spread: median over prompts, with the middle half as a bar. At the dotted line a typical rewording is as large as the margin. (b) Share of wordings that flip. The same 120 refusal prompts, chosen on Gemma 2B, are used for every model.}
+\includegraphics[width=0.92\textwidth]{rewording_margin.png}
+\caption{Top: margin divided by spread, median over prompts, with the middle half as a bar. At the dotted line a typical rewording is as large as the margin. Bottom: share of rewordings that flip, with 95\% intervals. Known answers (220 to 234 questions, 15 rewordings each) and benchmark questions (300, 13 rewordings) in 14 models. Refusal (the same 120 prompts, chosen on Gemma 2B, 20 rewordings) in the eight models whose threshold was calibrated against judged replies.}
 \label{fig:margin}
 \end{figure}
 \FloatBarrier
@@ -490,11 +505,11 @@ Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 \begin{itemize}
 \item \textbf{Known answers become sturdier in both pairs} (Table~\ref{tab:size}). At equal margin, breaking the answer still takes 1.30 and 1.22 times the noise, so the larger margin is only part of the reason.
 \item \textbf{So do benchmark answers, by different routes} (Table~\ref{tab:sizebench}). Gemma 9B moves about half as far as Gemma 2B because its gradient is shorter. Qwen 7B moves about as far as Qwen 1.5B but has twice the margin.
-\item \textbf{For refusal there is no clear trend.} Among the Qwen models the share of wordings that flip falls from 14\% at 0.5B to 7\% at 32B, but not steadily: up to 7B it hardly changes (Figure~\ref{fig:margin}b). It also depends on how the outcome is read, and in larger models more flips are not decided by the first token (from about a fifth to about two thirds).
+\item \textbf{For refusal there is no clear trend.} Among the Qwen models the share of wordings that flip falls from 14\% at 0.5B to 7\% at 32B, but not steadily: up to 7B it hardly changes (Figure~\ref{fig:margin}, bottom right). It also depends on how the outcome is read, and in larger models more flips are not decided by the first token (from about a fifth to about two thirds).
 \item \textbf{Larger models are not more linear.} For small edits of refusal prompts, followed from an early layer, the deviation from linearity is larger in the larger model: 1.52 times [1.22, 1.83] in Gemma and 1.49 times [1.26, 1.82] in Qwen. In the layers where the linear description is good the two are alike. Over the six Qwen sizes the result depends on how layers are matched, so no trend is claimed.
 \end{itemize}
 
-With two models per family these are differences between those models and not a law of size.
+With two models per family these are differences between those models and not a law of size. Figure~\ref{fig:margin} gives the wider view: over 14 models in three families, margin over spread rises and flips fall with size for known answers and benchmark questions.
 
 \subsection*{Does a wider model dilute the noise?}
 
@@ -675,7 +690,7 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 
 \begin{table}[ht]
 \centering
-\caption{Open work on 30 December. The first six were added today.}
+\caption{Open work on 30 December. The first seven were added today.}
 \label{tab:next}
 \small
 \begin{tabular}{p{0.10\textwidth}p{0.55\textwidth}p{0.26\textwidth}}
@@ -686,7 +701,8 @@ WP52 & Is a difference erased wherever it enters, how soon, and is the differenc
 WP53 & Do the contrasts between refusal, known answers and benchmarks remain when all three get the same 13 rewordings? Eight models & specified; cluster, 1.5 GPU hours \\
 WP50 & The same 240 facts as an open question, as four options and as true or false: do the number of directions, the alignment and the linearity follow the format? Eight models & being built; Gemma 2B here, then cluster \\
 WP51 & Does one Jacobian averaged over contexts, with the question's own readout, predict what a rewording does as well as the prompt's own gradient? Four models & specified; cluster, 2 GPU hours \\
-Check 48j & For known answers and benchmarks in Gemma 2B: does a noise covariance taken from other questions give a question's spread, and does a gradient taken in other questions' contexts predict its changes? & running \\
+Check 48j & For known answers and benchmarks in Gemma 2B: does a noise covariance taken from other questions give a question's spread, and does a gradient taken in other questions' contexts predict its changes? & done; results in Section~\ref{sec:linear} \\
+Check 32e & The growth of the difference between two wordings, averaged over the tokens of the prompt instead of at the last one, so that it covers rephrasings & script written; Gemma 2B here \\
 Check 48k & Put the part of a rewording's change along the gradient, the part across it, and the whole turned onto the gradient into Gemma 2B, each alone & to be written; Gemma 2B here \\
 WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & specified; cluster \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
@@ -728,14 +744,15 @@ Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_
 Known answers and benchmarks in eight models: directions, linearity, width & \code{48\_directions\_and\_linearity/}, \code{48h\_aligned\_noise/}, \code{48i\_far\_from\_the\_edge/} \\
 Linearity of rewordings and random vectors; maps & \code{11\_linear\_range/}, \code{20\_decision\_point/} \\
 Optimized suffixes & \code{36\_optimized\_attacks\_full/}, \code{36b\_followups/} \\
-Tables~\ref{tab:quarters} and~\ref{tab:types}, Figure~\ref{fig:margin} & \code{39\_prediction\_test/}, \code{39b\_flip\_tables/}, \code{40\_standard\_benchmark/} \\
+Tables~\ref{tab:quarters} and~\ref{tab:types} & \code{39\_prediction\_test/}, \code{39b\_flip\_tables/}, \code{40\_standard\_benchmark/} \\
+Figure~\ref{fig:margin} & \code{45\_wording\_against\_meaning/flips.csv} \\
 Numbers against names, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} \\
 Table~\ref{tab:sizebench} & \code{40\_standard\_benchmark/questions.csv} \\
 Linearity by size & \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Training pilot & \code{47\_consistency\_training/} \\
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
-The noise is added; one gradient for all prompts & \code{06\_fragility/}, \code{06e\_spread\_and\_shared\_readout/}, \code{25\_fisher\_readout/}, \code{26\_parting\_linear/} \\
+The noise is added; one gradient for all prompts & \code{06\_fragility/}, \code{06e\_spread\_and\_shared\_readout/}, \code{25\_fisher\_readout/}, \code{26\_parting\_linear/}, \code{48j\_shared\_noise\_and\_gradient/} \\
 Number of directions within known answers & \code{42\_what\_rewordings\_reach/report\_notes.md} \\
 What is in print (30 December) & \code{12\_literature/addendum\_2026-12-30.md}, \code{addendum\_2026-12-30b.md} \\
 Specifications of the open packages & \code{PLAN.md} in the analysis project \\
