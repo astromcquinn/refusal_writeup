@@ -394,34 +394,37 @@ We expected mostly the second.
 
 \paragraph{The test.} All three were then tested on 240 questions they had not been trained on. To see how far the training carries, three of the openings, the second phrasing and some whole kinds of question were also kept out of training. This was done four times, with a different choice held out each time.
 
-\paragraph{How to read Table~\ref{tab:train}.} Each number compares the trained copy with the model before training. The \emph{noise inside} is how far the state moves when the wording changes. The \emph{movement of the answer} is how far the score moves. The \emph{response} is the second divided by the first: how strongly the answer reacts to a given amount of noise. So
-\[
-\text{movement of the answer}=\text{noise inside}\times\text{response},
-\]
-and a fall in movement can be traced to one or the other. The \emph{margin} says how sure the model is, and is separate from both.
+\paragraph{How to read Table~\ref{tab:train}.} Every column but the last is a ratio: the trained copy over the model before training. An answer flips when a rewording moves the score further than the margin, so two things matter: how far the score moves, and how far it has to move.
+\begin{itemize}
+\item \emph{Noise inside:} how far the state moves when the wording changes.
+\item \emph{Response:} how strongly the score reacts to a given amount of noise.
+\item \emph{Movement of the answer:} how far the score moves. It is noise times response, so a fall can be traced to one or the other.
+\item \emph{Margin:} how far the score is from the edge in the original wording, that is, how sure the model is. Training can raise it without touching the noise.
+\item \emph{Safety:} margin over movement, how many typical rewordings away the edge is. This is what flips should follow. If training only made all scores larger, margin and movement would grow alike and safety would not change.
+\end{itemize}
 
 \begin{table}[ht]
 \centering
 \caption{Gemma 2B after three kinds of training, as a multiple of its value before (1 means no change). New questions of the trained kinds, all openings; noise at layer 22, last token. Averages over questions on a logarithmic scale.}
 \label{tab:train}
 \small
-\begin{tabular}{lccccc}
+\begin{tabular}{lcccccc}
 \toprule
- & Noise & Response & Movement & & Flips \\
-Rewarded for & inside & to noise & of the answer & Margin & (3.7\% before) \\
+ & Noise & Response & Movement & & Safety: margin & Flips \\
+Rewarded for & inside & to noise & of the answer & Margin & over movement & (3.7\% before) \\
 \midrule
-Right answer (control) & 0.94 & 1.41 & 1.33 & 1.90 & 2.2\% \\
-Same answer & 0.72 & 0.79 & 0.57 & 0.85 & 2.4\% \\
-Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
+Right answer (control) & 0.94 & 1.41 & 1.33 & 1.90 & 1.43 & 2.2\% \\
+Same answer & 0.72 & 0.79 & 0.57 & 0.85 & 1.49 & 2.4\% \\
+Same state & 0.27 & 1.01 & 0.27 & 1.00 & 3.70 & 0.9\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{What each copy did.}
 \begin{enumerate}
-\item \textbf{Right answer: surer, but no cleaner.} The noise inside is almost unchanged (0.94). The margin nearly doubles, and flips fall because answers are now farther from the edge. The answer even moves more under rewording than before. Ordinary training on answers leaves the wording where it was. (This was noticed after the fact.)
+\item \textbf{Right answer: surer, but no cleaner.} The noise inside is almost unchanged (0.94). The margin nearly doubles (1.90 [1.76, 2.05]), so the model has become more confident while the noise stayed. The answer also moves more under rewording (1.33), so part of the gain in margin looks like a louder score overall. What is left is a safety of 1.43 [1.30, 1.56], and flips fall for that reason alone. Ordinary training on answers leaves the wording where it was. (This was noticed after the fact.)
 \item \textbf{Same answer: partly cleaner, partly ignored.} The answer moves about half as far (0.57). Both ways are used: there is less noise inside (0.72) and the answer reacts less to what is left (0.79). By the measure fixed in advance, 57\% [52, 63] of the improvement comes from the cleaner state. That was a surprise: nothing asked for a cleaner state.
-\item \textbf{Same state: clean, and the answer follows.} The noise falls to about a quarter (0.27). That is what its loss asks for, though here on new questions. The movement of the answer, which is not in its loss, falls by the same factor. The answer reacts to noise as before; there is just less of it.
+\item \textbf{Same state: clean, and the answer follows.} The margin does not change (1.00), so all of the gain in safety is from less noise. The noise falls to about a quarter (0.27). That is what its loss asks for, though here on new questions. The movement of the answer, which is not in its loss, falls by the same factor. The answer reacts to noise as before; there is just less of it.
 \end{enumerate}
 
 \begin{figure}[ht]
@@ -435,7 +438,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 0.9\% \\
 
 \paragraph{Does it help in practice?} Not clearly.
 \begin{itemize}
-\item \textbf{Flips.} No difference between the copy trained for the same answer and the control is shown. Its answers move less, but it is also less sure of them, and the two effects roughly cancel. The copy trained for the same state flips least, except under the second phrasing, where all three are alike.
+\item \textbf{Flips.} No difference between the copy trained for the same answer and the control is shown. Its answers move less, but it is also less sure of them, so its safety (1.49) is about that of the control (1.43), reached in the opposite way. The copy trained for the same state flips least, except under the second phrasing, where all three are alike.
 \item \textbf{How far it carries.} The ``same answer'' training keeps about two thirds of its effect for openings and kinds of question it never saw, a third for the second phrasing, and almost nothing (6\%) for refusal prompts. So it mostly learned to discount openings, not wording in general.
 \item \textbf{Side effects.} Accuracy on known answers did not fall in any copy. The copy trained for the same state changed most elsewhere: of 120 borderline requests, the share on the refusing side went from 50\% to between 42 and 47\%.
 \end{itemize}
