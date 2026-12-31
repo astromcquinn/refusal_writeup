@@ -49,7 +49,7 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \item \textbf{One family of 13 rewordings for known answers and benchmark questions, in eight models} (Table~\ref{tab:common}). Their contrast in alignment is not made by the different rewordings. It sits among the close calls, and known answers show no dependence on the margin.
 \item \textbf{The training pilot in all three kinds of prompt} (Table~\ref{tab:kinds}): it works for known answers and requests, by a cleaner state in both, and is not shown for benchmark questions.
 \item \textbf{Tested in the seven other models, with criteria fixed in advance:} that an added difference is erased (all seven, from any entry up to the middle; Section~\ref{sec:growth}); that the noise misses the gradient better for confident answers (benchmark questions and harmful requests, not harmless ones; Section~\ref{sec:directions}); and the gain from width at late layers, which turns out to rest on the smallest model (Section~\ref{sec:size}).
-\item \textbf{New in Gemma 2B:} the intervention behind the central claim (Table~\ref{tab:turned}); alignment against margin within known answers and benchmarks; the growth of the difference averaged over tokens (Figure~\ref{fig:growth}c); the same facts in two answer formats (Section~\ref{sec:directions}); the linear test with every token position (Figure~\ref{fig:alltok}); and the training pilot with its loss on late layers only (Section~\ref{sec:train}).
+\item \textbf{New in Gemma 2B:} the intervention behind the central claim (Table~\ref{tab:turned}); alignment against margin within known answers and benchmarks; the growth of the difference averaged over tokens (Figure~\ref{fig:growth}c) and the same figure for known answers (Figure~\ref{fig:growthknown}); the same facts in two answer formats (Section~\ref{sec:directions}); the linear test with every token position (Figure~\ref{fig:alltok}); and the training pilot with its loss on late layers only (Section~\ref{sec:train}).
 \item \textbf{A published set of harder facts, scored on the whole answer, in eight models} (Section~\ref{sec:popqa}). Three of six expectations failed, and three statements of this report are now tied to the sets they were found on.
 \item \textbf{Closer work was found by a search along citation links} and is cited in each section. Two points can no longer be claimed as new: that layers learn to write against a difference \cite{chen}, and that the answer moves by the rewording's shift along the gradient \cite{budget}.
 \item \textbf{An outside assessment was checked point by point} (Section~\ref{sec:review}). The packages specified in response, and where each stands, are in Section~\ref{sec:next}.
@@ -168,6 +168,24 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \end{itemize}
 
 \textbf{For known answers} the difference made by a small edit also shrinks over the whole prompt, to 0.47 [0.47, 0.48] of its starting size (Gemma 2B, 225 questions, 675 edits; the criterion was fixed in advance). For refusal the same model gives 0.42, and for benchmark questions 0.58. In Qwen 32B the ends are 0.64 for refusal, 1.01 for known answers and 0.87 for benchmarks: there most of the shrinking happens in the first layer, and the last layer undoes much of it, for known answers all of it (exploratory; Figure~\ref{fig:collective}a).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_growth_known.png}
+\caption{The three views of Figure~\ref{fig:growth} for known answers. (a) Over the whole prompt, last layer over the layer matched to layer 6 of Gemma 2B. This is not the embedding of Figure~\ref{fig:growth}a: from the embedding only Gemma 2B and Qwen 32B have been run. Dots are three small edits of a question that keep its number of tokens, with 95\% intervals of the median (32 questions and 96 edits a model). Crosses and plus signs are random vectors of the same size put in at that layer, isotropic and with the covariance of the states. (b) At the last token of Gemma 2B by layer, for three kinds of rewording of the 240 questions: five mechanical edits, seven openings put in front, and the second phrasing of the question. Lines are medians over questions, and the shading is the middle 68\% and 95\% of the pairs. The red curves are two different questions in their original wording, of another kind (dash-dot) and of the same kind (dotted). (c) The same with the state averaged over the tokens of the user's text; layer $-1$ is the embedding. Panels (b) and (c) are one run, exploratory.}
+\label{fig:growthknown}
+\end{figure}
+
+Figure~\ref{fig:growthknown} repeats Figure~\ref{fig:growth} for known answers.
+\begin{itemize}
+\item \textbf{Over the whole prompt, the shrinking is found in Gemma and not in Qwen} (Figure~\ref{fig:growthknown}a). From an early layer to the last, a small edit ends at 0.53 [0.52, 0.54] of its size in Gemma 2B and 0.41 in Gemma 9B. In the six Qwen sizes it ends at 0.91 to 1.43, and its interval lies above 1 at 0.5B, 1.5B, 14B and 32B. Benchmark questions give the same split (0.53 and 0.60 in Gemma, 0.99 to 1.27 in Qwen). In every model the edit keeps more of its size than a random vector of the same size does (0.11 to 0.93 isotropic, 0.22 to 1.00 with the covariance of the states).
+\item \textbf{The two panels (a) are not the same measurement.} Figure~\ref{fig:growth}a starts at the embedding, and this one at the layer matched to 6, which leaves out the first layers. Qwen 32B does most of its shrinking in its first layer: from the embedding it ends at 1.01 for known answers, from layer 15 at 1.43. The measurement from the embedding has not been made for known answers in the other six models.
+\item \textbf{At the last token the difference grows, as for refusal} (Figure~\ref{fig:growthknown}b). For the second phrasing the median goes from 1.5\% of the state after the first layer to 33\% after layer 16 and 27\% at the end, 18 [16, 20] times its start, and it grows in every pair; at the end the middle 95\% of the pairs run from 8\% to 57\%. A mechanical edit goes from 1.1\% to 4.1\%, 3.7 [3.4, 3.8] times, and is larger at the end in 83\% of the pairs. An opening goes from 3.8\% to 15\% after layer 8 and ends at 10\%.
+\item \textbf{The later layers separate another question from a rewording.} After the first layer the last token of two different questions differs by 0.5\% of the state if they are of the same kind and 3.4\% if not, which is no more than an opening changes it (3.8\%). After layer 13 the two are 12\% and 57\%, and at the end 89\% and 117\%. The difference made by a rewording stops growing near layer 16, and the difference between questions grows until layer 22. Measured against the difference from another question, a second phrasing falls from 0.52 after the first layer to 0.25 at the end, an opening from 1.13 to 0.09, and a mechanical edit from 0.37 to 0.04.
+\item \textbf{Averaged over the tokens the difference halves, mostly in the last layers} (Figure~\ref{fig:growthknown}c). A mechanical edit goes from 9.8\% of the averaged state at the embedding to 4.5\%, 0.46 [0.46, 0.49] of its start; an opening from 20\% to 12\%, 0.59 [0.58, 0.61]; the second phrasing from 23\% to 12\%, 0.50 [0.48, 0.55]. The last two are still at 22\% after layer 23. The fall after that is the growth of the state, as in Figure~\ref{fig:growth}: its averaged length grows three times from layer 22 to layer 25. For refusal a rephrasing ended at 0.25 of its start, because it started higher, at 48\%.
+\item \textbf{Two different questions follow the same course,} from 48\% to 24\% for questions of another kind. So averaged over the tokens a second phrasing stays at about half the distance to another question at every depth (0.58 after the first layer, 0.51 at the end). The token average does not show the separation that the last token shows.
+\item \textbf{Limits.} One run of Gemma 2B with nothing fixed in advance. The last-token states agree with those stored by an earlier check to $5 \times 10^{-6}$ (183 questions). Openings and second phrasings change the number of tokens, so their averages are taken over different numbers of tokens; 40\% of the mechanical edits keep the number. Questions of one kind share a sentence frame, so another question of the same kind is closer in the token average (13\% at the embedding) than a second phrasing is.
+\end{itemize}
 
 \paragraph{The original difference is erased, and new ones are written.} A layer only adds to the state, so a difference that enters at layer 6 is still there at the end unless later layers write its negative. We add a difference of 3\% of the state at layer 6 of Gemma 2B, or at the matching layer of another model, and ask how much of it is left along its own direction at the last layer (Table~\ref{tab:surv}). Gemma 2B came first; the seven other models were then run with criteria fixed in advance.
 \begin{itemize}
@@ -999,7 +1017,7 @@ Table~\ref{tab:next} lists the packages and where each stands.
 
 \begin{table}[ht]
 \centering
-\caption{Packages on 31 December, the unfinished first. The four checks made on Gemma 2B that day (48j, 48k, 48l, 32e) are done and are listed with their sources in the appendix.}
+\caption{Packages on 31 December, the unfinished first. The five checks made on Gemma 2B on 30 and 31 December (48j, 48k, 48l, 32e, 32f) are done and are listed with their sources in the appendix.}
 \label{tab:next}
 \small
 \begin{tabular}{p{0.10\textwidth}p{0.55\textwidth}p{0.26\textwidth}}
@@ -1037,6 +1055,7 @@ Paths are in the analysis project, under \code{results/}.
 
 \begin{center}
 \small
+\renewcommand{\arraystretch}{0.96}
 \begin{tabular}{p{0.44\textwidth}p{0.48\textwidth}}
 \toprule
 Result & Source \\
@@ -1046,6 +1065,8 @@ Figure~\ref{fig:growth}a & \code{18\_scale/}, \code{29\_size\_ladder/}, \code{33
 Growth in random networks & \code{33b\_random\_network\_growth/} \\
 Figure~\ref{fig:growth}b & \code{32\_growth\_literature/} \\
 Figure~\ref{fig:growth}c & \code{32e\_pooled\_growth/} \\
+Figure~\ref{fig:growthknown}a & \code{48\_directions\_and\_linearity/summary.json} (\code{growth}) \\
+Figure~\ref{fig:growthknown}b, c & \code{32f\_pooled\_growth\_known/} \\
 Table~\ref{tab:turned}, the noise turned onto the gradient & \code{48k\_parallel\_and\_orthogonal/} \\
 Figure~\ref{fig:alltok}, the linear test at every token position & \code{48l\_all\_token\_linearity/} \\
 The same facts in two formats & \code{50\_answer\_formats/2b/} \\
