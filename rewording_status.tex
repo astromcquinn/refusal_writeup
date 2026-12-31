@@ -46,6 +46,7 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \item \textbf{Averaged over the tokens of the prompt, the difference between two wordings falls with depth,} for rephrasings as for punctuation edits, to about a quarter of its relative size at the embedding (Figure~\ref{fig:growth}c). The rise at the last token is that token filling up.
 \item \textbf{The same facts asked with four options give 5 gradient directions, and asked openly 28} (Gemma 2B; Section~\ref{sec:directions}). The contrast between known answers and benchmark questions is in this model mostly one of format.
 \item \textbf{The linear test was repeated with every token position} (Gemma 2B; Section~\ref{sec:linear}). The test so far used the five template tokens of one layer. For small edits that keep the tokens aligned, the prediction with every position has a correlation of 0.74 to 0.91 with the real change from layer 6 on, against 0.29 to 0.42 at the template tokens. The effect of a rewording reaches the template tokens between layers 15 and 18, so the low correlations below that were mostly a matter of where the effect sits.
+\item \textbf{A search along citation links found closer work than the earlier searches,} now cited in each section. Two points can no longer be claimed as new: that layers learn to write against a difference \cite{chen}, and that the answer moves by the rewording's shift along the gradient \cite{budget}.
 \item \textbf{Consistency training in all three kinds of prompt was specified} (Section~\ref{sec:next}). The pilot trained on known answers only.
 \end{itemize}
 
@@ -178,10 +179,11 @@ If small differences were amplified from layer to layer, as in an unstable flow,
 \item \textbf{The models learned to do this.} If the entries of the weight matrices are shuffled, nothing is erased: 0.98 to 1.00 is left (Gemma 2B, Qwen 1.5B and 7B, two shuffles each).
 \item \textbf{But the difference as a whole still grows,} 1 to 14 times, while the state grows 4 to 11 times. The layers respond to a difference by writing new ones in other directions. In both Gemma models a real edit ends at 0.36 to 0.51 of its size relative to the state. In the Qwen models it ends at 0.47 to 0.65 for refusal but at 0.84 to 1.38 for known answers and benchmarks: there the new differences make up for what was erased. So ``the network removes the noise'' is true of the original difference and not of the noise as a whole. Erased also does not mean forgotten: the wording may be kept in another form.
 \item \textbf{The gradient direction is not kept either} (Gemma 2B). It is neither erased nor reinforced (1.00 [0.84, 1.20] left). It grows because it sets off a large new difference, nearly all of it in other directions.
-\item \textbf{Layer 6 is an arbitrary choice, and little else has been tried.} In Gemma 2B a difference was also added at layers 2 and 10. Of a random one 0.06, 0.10 and 0.15 is left from layers 2, 6 and 10, and of a real edit 0.28, 0.40 and 0.48: less is erased the later it enters, with fewer layers left to do it. The size does not matter: at 1\%, 3\% and 10\% of the state the numbers for random differences agree to 0.01. The package below extends this.
-\item \textbf{Erased from any entry up to the middle, in eight models} (six entry layers, matched to layers 2, 6, 10, 13, 18 and 21 of Gemma 2B; criteria fixed in advance; from the run's own report, not yet recomputed). Of a random difference less than half is left in at least five of the seven test models from each of the first four entries, for refusal, known answers and benchmarks alike. From the last two entries it is not erased in any model: from layer 18, 0.4 to 0.9 of an isotropic difference is left, and from layer 21, 0.8 to 1.1. This is not only for want of layers. Over the five blocks after it enters, a difference loses 0.11 to 0.14 a block from layer 13 and at most 0.04 from layer 21. Real edits, rescaled to 3\%, are erased from the first four entries on the two sets of questions, and from the first two on refusal prompts. Copies with shuffled weights erase nothing from an early or a middle entry.
+\item \textbf{Layer 6 is an arbitrary choice, so other entry layers were tried.} First in Gemma 2B, on refusal prompts: of a random difference 0.06, 0.10 and 0.15 is left from layers 2, 6 and 10, and of a real edit 0.28, 0.40 and 0.48. The size does not matter for random differences: at 1\%, 3\% and 10\% of the state the numbers agree to 0.01. Then in eight models, from six entry layers (Table~\ref{tab:entry}).
+\item \textbf{From layer 2 as much is erased as from layer 6.} In the eight models 0.03 to 0.09 of a random difference is left, 0.16 to 0.43 if it has the statistics of the model's states, and 0.10 to 0.52 of a real edit. The criterion, less than half, is met in the same cases as from layer 6: everywhere except for real edits in Qwen 14B on refusal (0.52 [0.45, 0.55]). From layer 10 on more is left.
+\item \textbf{Erased from any entry up to the middle, in eight models} (six entry layers, matched to layers 2, 6, 10, 13, 18 and 21 of Gemma 2B; criteria fixed in advance; from the run's own report, not yet recomputed). Of a random difference less than half is left in at least five of the seven test models from each of the first four entries, for refusal, known answers and benchmarks alike. From the last two entries no model meets the criterion: from layer 18, 0.4 to 0.9 of an isotropic difference is left, and from layer 21, 0.8 to 1.1. This is not only for want of layers. Over the five blocks after it enters, a difference loses 0.11 to 0.14 a block from layer 13 and at most 0.04 from layer 21. Real edits, rescaled to 3\%, are erased from the first four entries on the two sets of questions, and from the first two on refusal prompts. Copies with shuffled weights erase nothing from an early or a middle entry.
 \item \textbf{The MLPs do most of it from layer 6, less clearly elsewhere:} on refusal prompts, two thirds or more of the removal in five of seven test models from layer 6, and in four from layers 2, 10 and 13.
-\item \textbf{Is it a response to something foreign?} All of this is for a difference that we add. Whether the same happens to the difference that two wordings have at a layer by themselves is not known. One hint that it does: at the last token, 0.18 to 0.34 of the difference between two full rewordings of a known answer is left from a middle layer to a late one (eight models, no criterion fixed). \item \textbf{The difference that two wordings have by themselves is erased for benchmark questions only} (same run). Put into a run in full, with nothing else added, less than half is left over all positions in five to seven test models for benchmarks from the first four entries, in one to three for known answers, and in none to two for refusal prompts (0.3 to 1.3 left). Three things could make the difference: these differences are larger (0.05 to 0.23 of the state against 0.03), they include the template positions, and the pairs differ between the sets. A tenfold larger added edit is erased about as much as a small one, so size is not the whole reason. At the last token alone, the difference between two wordings of a known answer is erased in all seven test models from the first four entries. So ``erased'' can be said of added differences entering by the middle, and of real ones only for benchmarks or at the last token. In Qwen, late blocks write along a real difference on refusal prompts and the last block removes part of it again.
+\item \textbf{The difference that two wordings have by themselves is erased for benchmark questions, and for known answers only at the last token} (same run). All of the above is for a difference that we add at 3\% of the state. This one is taken as it is. Less than half is left over all positions in five to seven test models for benchmarks from the first four entries, in one to three for known answers, and in none to two for refusal prompts (0.3 to 1.3 left). Three things could make the difference: these differences are larger (0.05 to 0.23 of the state against 0.03), they include the template positions, and the pairs differ between the sets. A tenfold larger added edit is erased about as much as a small one, so size is not the whole reason. At the last token alone, the difference between two wordings of a known answer is erased in all seven test models from the first four entries. So ``erased'' can be said of added differences entering by the middle, and of real ones only for benchmarks or at the last token. This does not show that the network tells an added difference from its own: put in at full size at one layer, the added difference simply gives the run of the other wording. In Qwen, late blocks write along a real difference on refusal prompts and the last block removes part of it again.
 \end{itemize}
 
 \begin{table}[ht]
@@ -207,6 +209,25 @@ Qwen 32B & 0.07 & 0.44 & 0.06 & 0.27 & 0.06 & 0.24 & 0.81 \\
 \end{tabular}
 \end{table}
 
+\begin{table}[ht]
+\centering
+\caption{The same share by the layer at which the difference enters (named by the matching layer of Gemma 2B). Median, smallest and largest value over eight models and three kinds of prompt (24 cases). Added at 3\% of the state. Fewer layers are left after a later entry.}
+\label{tab:entry}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Entry layer & 2 & 6 & 10 & 13 & 18 & 21 \\
+\midrule
+Random & 0.06 & 0.07 & 0.14 & 0.20 & 0.63 & 0.97 \\
+ & 0.03--0.09 & 0.04--0.12 & 0.05--0.16 & 0.09--0.28 & 0.37--0.91 & 0.79--1.07 \\
+Random, statistics of the states & 0.25 & 0.27 & 0.31 & 0.37 & 0.68 & 0.89 \\
+ & 0.16--0.43 & 0.14--0.44 & 0.12--0.52 & 0.16--0.61 & 0.50--0.96 & 0.81--1.04 \\
+Real edit & 0.26 & 0.28 & 0.39 & 0.46 & 0.80 & 0.93 \\
+ & 0.10--0.52 & 0.17--0.56 & 0.16--0.73 & 0.27--0.89 & 0.55--1.14 & 0.80--1.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \paragraph{At the last token, content is raised above wording.} There the answer is formed, and we can compare two differences: between two wordings of one question (wording), and between two questions in the same wording, such as ``What is the capital of France\,/\,Peru?'' (content). This was done in fourteen models from 0.27B to 33B, with readings fixed in advance (Figure~\ref{fig:content}).
 
 \begin{figure}[ht]
@@ -226,7 +247,13 @@ Qwen 32B & 0.07 & 0.44 & 0.06 & 0.27 & 0.06 & 0.24 & 0.81 \\
 \end{itemize}
 
 
-\paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Real rewordings, chat models, the range of sizes and the comparison with untrained weights are what this work adds.
+\paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Several other works bear on the erasure.
+\begin{itemize}
+\item \textbf{The erasure is known for another kind of difference.} Chen et al.\ \cite{chen} compare a model with a copy whose weights are rounded. What a block adds to the error points against the error it receives. In Qwen3-32B this cancels 50\% of the squared error that layers 1 to 48 add, and at random initialization at most 0.16\% a layer, so it is learned. When they take the opposing part out of blocks 17 to 48, the final relative error is 2.9 times larger. Our measure of how a layer writes against a difference is their interaction term, split into attention and MLPs and divided by the squared size of the difference.
+\item \textbf{Neighbouring layers write against each other.} Patrawala et al.\ \cite{patrawala} find it in five of seven model families, and that it appears in pretraining. Dam and Gopalakrishnan \cite{dam} show that much of it is generic, since random directions receive 40 to 70\% of it, and trace it mainly to MLP neurons whose gate is closed. That would fit the part of the MLPs here, but we have not tested it.
+\item \textbf{Related, read in abstract only:} neurons that write against the direction they read \cite{gerstner,oh}, and a standing opposition between components as the explanation of ``self-repair'' \cite{ahmad}.
+\item \textbf{What this work adds:} real rewordings next to random differences, of which more is erased; how much of the original difference is left, by the layer at which it enters; attention and MLPs apart, in eight chat models; and wording against content. That the erasure is learned is new only for this kind of difference. The removal test of Chen et al.\ has not been repeated here.
+\end{itemize}
 \FloatBarrier
 
 \section{Which way does the noise point?}
@@ -374,6 +401,8 @@ So a confident answer is protected twice, by a larger margin and by noise that m
 \caption{Optimized suffixes, Gemma 2B, refusal prompts at the template tokens. (a, b) Size of the cosine between the change of the state and the gradient: 32 refused prompts, pushed towards answering, and 16 answered ones, pushed towards refusing. A rewording ``changes the answer'' if it moves the score past the threshold by at least one width of the transition (20 and 8 of the prompts have one). Free input vectors are not tied to real tokens. (c) Growth from layer 12 to the last layer of a push of 3\% of the state in each direction; filled: refused, open: answered. Medians over prompts with 95\% intervals.}
 \label{fig:attacks}
 \end{figure}
+
+\paragraph{What is already in print.} An anonymous submission, ``The Budget Rule'' \cite{budget}, compares a rewording's shift with a random subspace: the few directions toward the leading candidate answers hold 1.3 to 3.4 times as much of its length as a random subspace of the same size (four models). So alignment above chance is not new by itself. Tanvir and Zhong \cite{tanvir} find directions that carry meaning by the sensitivity of the output: swapping that part of the state between paraphrases hardly changes the output, and between different meanings it does. A third work reports that the directions in which a state varies most are not those the output is most sensitive to \cite{variance} (read in abstract only). What this work adds is how the alignment differs between kinds of prompt and changes with confidence and width.
 \FloatBarrier
 
 \section{The answer responds almost linearly}
@@ -445,15 +474,16 @@ where $C$ is the covariance of the noise $\Delta$ over wordings and $\hat g$ the
 \item \textbf{For known answers there is no shared gradient} (Section~\ref{sec:directions}), since each question has its own answer. A shared Jacobian could still work if it is combined with the question's own readout, the two competing tokens. A first look takes the gradient for a question's two tokens in other questions and averages it (Gemma 2B, exploratory).
 \item \textbf{For benchmark questions that works, late in the network.} Averaged over twelve other questions, the gradient for the same two letters predicts the change of the score at layer 21 with a correlation of 0.94 for small edits and 0.95 for rephrasings, against 1.00 and 0.97 for the question's own, and slopes of 1.10 and 1.04. At layer 18 it is 0.91 with a slope of 1.5, and at layer 15 it fails (0.15 to 0.24). The plain mean of other questions' gradients, each for its own letters, gives 0.35 to 0.46.
 \item \textbf{For known answers it works about half as well.} With the same two tokens in six other questions of the same kind the correlation at layer 21 is 0.55 and 0.52, against 0.91 and 0.83 for the question's own gradient; the two gradients have a cosine of 0.54. Only at the last layer does the context stop mattering (0.97). So the context is part of how an open answer is read out, and much less so for four options. The package that tests this with an averaged Jacobian in four models is specified (Section~\ref{sec:next}).
-\item \textbf{The published results suggest where it may fail.} Hernandez et al.\ \cite{hernandez} find that an averaged Jacobian gives the right top token for capitals in 88\% of cases, but underestimates the size of a change by 2.5 to 4.3 times; names of people and companies are decoded poorly, and numbers were not tested. Gurnee et al.\ \cite{gurnee} build their lens to show what a state will be used for, not to predict the output, and it predicts the next token worse than the plain logit lens.
+\item \textbf{The published results suggest where it may fail.} Hernandez et al.\ \cite{hernandez} find that an averaged Jacobian gives the right top token for capitals in 88\% of cases, but underestimates the size of a change by 2.5 to 4.3 times; names of people and companies are decoded poorly, and numbers were not tested. Gurnee et al.\ \cite{gurnee} build their lens to show what a state will be used for, not to predict the output, and it predicts the next token worse than the plain logit lens. Ostrow et al.\ \cite{ostrow} argue that such an averaged Jacobian favours directions that grow with depth and agree across contexts. For answers that flip because the user endorses a wrong one, a gradient averaged over other questions restores most of them at the middle layer \cite{sycophancy}. (Both read in abstract, the first also in part.)
 \end{itemize}
 
 \paragraph{What is already in print.} That a middle layer can be read linearly is not new, and this section should be cited as a tool whose range was measured, not as a discovery.
 \begin{itemize}
 \item \textbf{First-order prediction.} Mudarisov et al.\ \cite{mudarisov} show that for random perturbations of a middle state the first-order term predicts most of the change of the next-token loss ($R^2$ about 0.88 at 3\% of the state), in ten mostly base models on ordinary text. Their operator, the Fisher information pulled back to a layer, is the one behind an earlier count of ours that is not in this report (the number of directions that grow from a layer to the output); they report an effective rank of a few to some tens.
 \item \textbf{Rewrites.} Hu et al.\ \cite{hu} use the change of the state times the gradient of the margin for rewritten multiple-choice questions in two models of about 30B. Margin and direction of the change together predict failures; a first-order score at one middle layer does worse than the margin alone (0.68 against 0.87), which agrees with Section~\ref{sec:flips}.
+\item \textbf{Rewordings, in 17 chat models.} ``The Budget Rule'' \cite{budget} is the closest work. It takes the gradient of the gap between the two leading answers at the original wording and multiplies it by the rewording's shift of the state at the last token, on two sets of open questions and one with options. Near the output the predicted and the real change have a correlation of 0.78 to 0.80. Reading the last token only is named as the main source of error at three quarters of the depth. The test with every token position above addresses that, so far in Gemma 2B only.
 \item \textbf{Against it for large changes.} Wrona \cite{wrona} finds a first-order prediction good at 5\% of a swap of one MLP input between prompts and useless at the full swap. That is one component at one token; here the whole state at the template tokens is changed and followed onward.
-\item \textbf{What this work adds:} the test on real rewordings, with correlation and slope, by layer, by kind of prompt and in eight models; the contrast between known answers and benchmarks; and the comparison with random vectors.
+\item \textbf{What this work adds:} not the linear response to rewordings itself, but the contrast between refusal, known answers and benchmarks, the comparison with random vectors, and every token position from early layers on.
 \end{itemize}
 \FloatBarrier
 
@@ -531,6 +561,8 @@ Refusal and the questions should not be read as ``refusal is fragile and knowled
 \caption{Top: margin divided by spread, median over prompts, with the middle half as a bar. At the dotted line a typical rewording is as large as the margin. Bottom: share of rewordings that flip, with 95\% intervals. Known answers (220 to 234 questions, 15 rewordings each) and benchmark questions (300, 13 rewordings) in 14 models. Refusal (the same 120 prompts, chosen on Gemma 2B, 20 rewordings) in the eight models whose threshold was calibrated against judged replies.}
 \label{fig:margin}
 \end{figure}
+
+\paragraph{What is already in print.} That answers with a small margin flip most is known. Talreja et al.\ \cite{talreja} show it for changes in how a model is executed, with the prompt fixed; there the shift toward the rival alone predicts flips less well than the margin. For rewordings, ``The Budget Rule'' \cite{budget} predicts flips from the shift along the gradient minus the margin, better than from either alone, in 17 models. Its flip rates are higher than ours (14 to 59\%). It counts every change of answer, most of its open questions are answered wrongly, and its set with options keeps only questions that a judge model answered inconsistently. We count changes between right and wrong. Hua et al.\ \cite{hua} warn that much reported sensitivity comes from likelihood scoring and rigid matching of answers (read in abstract only). Our scores are read from the first token, so this caution applies here.
 \FloatBarrier
 
 \section{Larger and wider models}
@@ -580,7 +612,7 @@ Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 \item \textbf{Larger models are not more linear.} For small edits of refusal prompts, followed from an early layer, the deviation from linearity is larger in the larger model: 1.52 times [1.22, 1.83] in Gemma and 1.49 times [1.26, 1.82] in Qwen. In the layers where the linear description is good the two are alike. Over the six Qwen sizes the result depends on how layers are matched, so no trend is claimed.
 \end{itemize}
 
-With two models per family these are differences between those models and not a law of size. Figure~\ref{fig:margin} gives the wider view: over 14 models in three families, margin over spread rises and flips fall with size for known answers and benchmark questions.
+With two models per family these are differences between those models and not a law of size. Figure~\ref{fig:margin} gives the wider view: over 14 models in three families, margin over spread rises and flips fall with size for known answers and benchmark questions. Others find the same: in ``The Budget Rule'' \cite{budget} flips fall with size but remain at 17 to 33\% in a model of 70B, and Choi \cite{choi} finds that the spread over paraphrased instructions falls from Qwen3 1.7B to 8B on a retrieval task.
 
 \subsection*{Does a wider model dilute the noise?}
 
@@ -754,6 +786,7 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 \item \textbf{The central claim had no intervention behind it.} It has one now in Gemma 2B (Table~\ref{tab:turned}); eight models are specified.
 \item \textbf{Erasure was shown from one layer, for added differences.} The package by entry layer has run: it holds from every entry up to the middle, and for real differences only in part (Section~\ref{sec:growth}).
 \item \textbf{Format and kind of prompt are confounded.} In Gemma 2B the same facts in two formats say that format is most of it (Section~\ref{sec:directions}); the seven test models are to come.
+\item \textbf{Part of the second candidate is in print.} Chen et al.\ \cite{chen} show the erasure, and that it is learned, for the error of rounded weights. What is left is what it does to wording.
 \item \textbf{The alignment measure is delicate,} one output token is read, and no person has reproduced a result.
 \end{itemize}
 
@@ -834,7 +867,7 @@ Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
 The noise is added; one gradient for all prompts & \code{06\_fragility/}, \code{06e\_spread\_and\_shared\_readout/}, \code{25\_fisher\_readout/}, \code{26\_parting\_linear/}, \code{48j\_shared\_noise\_and\_gradient/} \\
 Number of directions within known answers & \code{42\_what\_rewordings\_reach/report\_notes.md} \\
-What is in print (30 December) & \code{12\_literature/addendum\_2026-12-30.md}, \code{addendum\_2026-12-30b.md} \\
+What is in print (30 December) & \code{12\_literature/addendum\_2026-12-30.md}, \code{addendum\_2026-12-30b.md}, \code{addendum\_2026-12-30c.md} \\
 Specifications of the open packages & \code{PLAN.md} in the analysis project \\
 \bottomrule
 \end{tabular}
@@ -858,6 +891,20 @@ The longer account of refusal in Gemma 2B, with its mechanism, is \code{main.tex
 \bibitem{guda} Guda, ``Geometric and behavioral stratification in transformer residual streams,'' arXiv:2608.12447 (2026).
 \bibitem{hu} Hu, Wang, Shu, Dong, Paik and Zhu, ``Many perturbations, shared failure dynamics,'' arXiv:2610.32309 (2026).
 \bibitem{wrona} Wrona, ``What a full patch can tell us about a sparse transcoder,'' arXiv:2612.06206 (2026).
+\bibitem{chen} Y.~Chen, M.~Beyer, J.~Zhu and J.~Chen, ``Why does post-training quantization work?,'' arXiv:2609.11716 (2026).
+\bibitem{patrawala} A.~Patrawala, J.~Feng, E.~Jones and J.~Steinhardt, ``LLM layers immediately correct each other,'' NeurIPS 2025, arXiv:2609.07876 (2026).
+\bibitem{dam} H.~Dam and G.~Gopalakrishnan, ``Closed gates leak: Decomposing adjacent-layer cancellation in gated language models,'' arXiv:2610.39068 (2026).
+\bibitem{gerstner} S.~Gerstner, H.~AlQuabeh, K.~Inui and H.~Sch\"utze, ``Weakening neurons: An input-output functionality in transformers with outsize influence,'' EMNLP 2026, arXiv:2609.18612.
+\bibitem{oh} G.~Oh, S.~Ahn and Y.~Yu, ``Reader--writer coupling in transformer MLPs,'' arXiv:2610.29340 (2026).
+\bibitem{ahmad} A.~Ahmad, P.~Seth and V.~K.~Sankarapu, ``Every ablation is a dose: Counterweights and the semblance of self-repair,'' arXiv:2610.02173 (2026).
+\bibitem{budget} Anonymous, ``The Budget Rule: The local geometry of answer stability,'' under review, ACL Rolling Review, October 2026, \url{https://openreview.net/forum?id=PItfVLHhrv}.
+\bibitem{tanvir} A.~A.~Tanvir and X.~Zhong, ``Fisher-IRG: Fisher-induced local invariant representation geometry across language and vision models,'' arXiv:2609.36458 (2026).
+\bibitem{variance} ``Variance geometry does not predict sensitivity geometry in transformer residual streams,'' ACML 2026, \url{https://openreview.net/forum?id=B5zTV54L5q} (authors to be added).
+\bibitem{sycophancy} Anonymous, ``When does readout geometry explain sycophantic answer flips?,'' under review, ICLR 2027, \url{https://openreview.net/forum?id=Cj5ItMX3UD}.
+\bibitem{ostrow} M.~Ostrow, D.~Qian, T.~Liu and I.~Fiete, ``A mathematical theory of the Jacobian lens,'' arXiv:2610.31955 (2026).
+\bibitem{talreja} K.~Talreja, S.~Kumar and S.~Jha, ``Execution fragility in LLM inference: Margin-displacement geometry and strong baselines for diversity-driven robustness search,'' NeurIPS 2026 workshop EvoRobust, arXiv:2612.08372.
+\bibitem{hua} A.~Hua, K.~Tang, C.~Gu, J.~Gu, E.~Wong and Y.~Qin, ``Flaw or artifact? Rethinking prompt sensitivity in evaluating LLMs,'' EMNLP 2025, arXiv:2509.01790.
+\bibitem{choi} J.~Choi, ``When does supervised fine-tuning reduce instruction sensitivity?,'' arXiv:2608.26661 (2026).
 \end{thebibliography}
 
 \end{document}
