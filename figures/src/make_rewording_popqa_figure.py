@@ -47,7 +47,7 @@ for name, c, lab in (("known_with_forced", "#1f77b4", "whole answer"), ("first_t
     print(name, np.round(med, 2))
 b.axhline(0.8, color="0.35", lw=1, ls="--")
 b.set_xticks(range(5), ("6", "13", "18", "21", "last"))
-b.set(xlabel="matched layer", ylabel="r, predicted and real change", ylim=(-0.2, 1.02), title="(b) linear test, seven models")
+b.set(xlabel="layer", ylabel="r, predicted and real change", ylim=(-0.2, 1.02), title="(b) linear test, seven models")
 b.legend(loc="lower right")
 bare(b)
 save(fig, out)

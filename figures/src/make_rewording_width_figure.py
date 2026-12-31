@@ -17,7 +17,7 @@ for key, name, c, mk in (("21", "layer 21", "#1a8f6c", "s"), ("18", "layer 18", 
     e = [w["layers"][key]["cosine"][m] for m in Q]; v = np.array([y["value"] for y in e]); lo, hi = np.array([y["ci"] for y in e]).T
     ax.errorbar(X * jit, v, [v - lo, hi - v], color=c, fmt=mk, ms=4.5, lw=1, label=name)
 ax.plot(x, (5 * x) ** -0.5, color="0.25", lw=1, ls="--", label="random")
-ax.set(yscale="log", ylabel="cosine with gradient", title="(a) alignment", ylim=(0.0055, 0.13)); ax.set_yticks([0.01, 0.03, 0.1], ["0.01", "0.03", "0.1"])
+ax.set(yscale="log", ylabel="cosine", title="(a) cosine with gradient", ylim=(0.0055, 0.13)); ax.set_yticks([0.01, 0.03, 0.1], ["0.01", "0.03", "0.1"])
 ax.legend(loc="upper right", ncols=2, fontsize=9, labelspacing=0.1)
 y = np.array([w["movement_per_gradient_length"][m] for m in Q]); y = y / y[1]
 aw.plot(X * jit, y, "o", color="#d95f02", ms=5.5, label="observed"); aw.plot(x, (x / 1536) ** -0.5, color="0.25", lw=1, ls="--", label="random")

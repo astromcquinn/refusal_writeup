@@ -27,7 +27,7 @@ for case, name, c in (("refusal", "refusal", PURPLE), ("known", "known answers",
     aw.fill_between(L, [x[1] for x in a], [x[2] for x in a], color=c, alpha=0.18, lw=0)
     aw.plot(L, [x[0] for x in a], "o-", color=c, lw=LW, label=name); print(name, [round(x[0], 1) for x in a])
 aw.axhline(1, color="0.35", lw=1, ls="--")
-aw.set(yscale="log", xlabel="layer", ylabel="times chance", ylim=(0.5, 150), title="(b) alignment with gradient")
+aw.set(yscale="log", xlabel="layer", ylabel="times chance", ylim=(0.5, 150), title="(b) overlap with gradient")
 aw.set_yticks([1, 10, 100], ["1", "10", "100"]); aw.minorticks_off()
 aw.legend(loc="upper left", fontsize=9, labelspacing=0.1)
 bare(aw)
