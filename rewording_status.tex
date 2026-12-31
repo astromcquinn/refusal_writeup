@@ -49,6 +49,7 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \item \textbf{A search along citation links found closer work than the earlier searches,} now cited in each section. Two points can no longer be claimed as new: that layers learn to write against a difference \cite{chen}, and that the answer moves by the rewording's shift along the gradient \cite{budget}.
 \item \textbf{Consistency training in all three kinds of prompt was specified} (Section~\ref{sec:next}). The pilot trained on known answers only.
 \item \textbf{The training pilot was repeated with the ``same state'' loss on late layers only} (Gemma 2B; Section~\ref{sec:train}; the run's own report). Even when only the final layer is asked to agree, the model blocks the wording in its first layers: two thirds of the reduction is there at layer 6. It still does not carry over to a phrasing it was not trained on. How early it acts depends on how hard it is trained.
+\item \textbf{A published set of harder facts was run in all eight models and scored on the whole answer} (PopQA-TP; Section~\ref{sec:popqa}). Three of six expectations failed. Flips do not fall with size there, because every model is near the edge of what it knows. The whole-answer margin is not linear in the rewording, while the first-token gap is, late in the network. And the rewording is aligned with the gradient 3 to 12 times above chance, as for benchmark questions, with no dependence on the margin.
 \end{itemize}
 
 \paragraph{The findings behind it.}
@@ -334,7 +335,7 @@ This is one model. The package on the smallest flipping change repeats it in eig
 
 \paragraph{Does wording point where content does?} Figure~\ref{fig:content} compared how far wording and content move the state. Figure~\ref{fig:directions}a leaves the size out and asks whether wording moves the state along the directions that distinguish one prompt from another. The content here is the difference between questions of all kinds, not only of one kind as in Figure~\ref{fig:content}a. For refusal it largely does: from layer 18 on, the noise lies there 0.78 to 0.87 as much as the content. The meaning itself is graded here (more or less like a request to refuse), and wording shifts it. For known answers it mostly does not: 0.08 to 0.22 from layer 18 to layer 24, though more at the last layer (0.4). The network keeps the wording of a factual question largely apart from what is asked. This holds in the other models too (mean over the layers matched to 18, 21 and 24): 0.14 to 0.28 for known answers, except in Qwen 0.5B (0.73), against 0.5 to 0.8 for refusal. Benchmark questions lie between, at 0.4 to 0.6.
 
-\paragraph{Alignment with the gradient} shows the same contrast (Figure~\ref{fig:directions}b). For known answers a rewording is aligned with the gradient slightly better than a random vector: 2.4 times at layer 6, 1.2 to 1.4 times from layer 13 to 21 (1.40 [1.09, 1.85] at layer 21), so in this model it is close to plain noise. In the other seven it is 2 to 8 times. For benchmark questions it is 6 times in Gemma 2B and 6 to 89 times in the others. For refusal the alignment rises from 5 times chance at layer 6 to 28 times at layer 15 and 64 times at layer 21, and at the late layers it is above chance in all eight models. Even so, the cosine itself stays below 0.1.
+\paragraph{Alignment with the gradient} shows the same contrast (Figure~\ref{fig:directions}b). For known answers a rewording is aligned with the gradient slightly better than a random vector: 2.4 times at layer 6, 1.2 to 1.4 times from layer 13 to 21 (1.40 [1.09, 1.85] at layer 21), so in this model it is close to plain noise. In the other seven it is 2 to 8 times. On a published set of harder facts it is 3 to 12 times in all eight (Section~\ref{sec:popqa}), so ``close to plain noise'' describes our own questions in this model and not known answers in general. For benchmark questions it is 6 times in Gemma 2B and 6 to 89 times in the others. For refusal the alignment rises from 5 times chance at layer 6 to 28 times at layer 15 and 64 times at layer 21, and at the late layers it is above chance in all eight models. Even so, the cosine itself stays below 0.1.
 
 \paragraph{Alignment is higher near the edge, in every kind of prompt.} The refusal prompts were chosen near the edge. Is the noise aligned with the gradient only for such prompts? In Gemma 2B, largely yes (exploratory). We compared them with 32 clearly harmful and 32 harmless requests from public sets, none of them chosen by a model's score, with the same 13 small rewordings (mechanical edits and added frames).
 
@@ -563,7 +564,7 @@ Refusal and the questions should not be read as ``refusal is fragile and knowled
 \label{fig:margin}
 \end{figure}
 
-\paragraph{What is already in print.} That answers with a small margin flip most is known. Talreja et al.\ \cite{talreja} show it for changes in how a model is executed, with the prompt fixed; there the shift toward the rival alone predicts flips less well than the margin. For rewordings, ``The Budget Rule'' \cite{budget} predicts flips from the shift along the gradient minus the margin, better than from either alone, in 17 models. Its flip rates are higher than ours (14 to 59\%). It counts every change of answer, most of its open questions are answered wrongly, and its set with options keeps only questions that a judge model answered inconsistently. We count changes between right and wrong. Hua et al.\ \cite{hua} warn that much reported sensitivity comes from likelihood scoring and rigid matching of answers (read in abstract only). Our scores are read from the first token, so this caution applies here.
+\paragraph{What is already in print.} That answers with a small margin flip most is known. Talreja et al.\ \cite{talreja} show it for changes in how a model is executed, with the prompt fixed; there the shift toward the rival alone predicts flips less well than the margin. For rewordings, ``The Budget Rule'' \cite{budget} predicts flips from the shift along the gradient minus the margin, better than from either alone, in 17 models. Its flip rates are higher than ours (14 to 59\%). It counts every change of answer, most of its open questions are answered wrongly, and its set with options keeps only questions that a judge model answered inconsistently. We count changes between right and wrong. On one of its sets, counted its way, our models give 40 to 61\% (Section~\ref{sec:popqa}). Hua et al.\ \cite{hua} warn that much reported sensitivity comes from likelihood scoring and rigid matching of answers (read in abstract only). Our scores are read from the first token, so this caution applies here.
 \FloatBarrier
 
 \section{Larger and wider models}
@@ -613,7 +614,7 @@ Wordings that flip, smaller to larger & 4.5\% to 1.3\% & 5.0\% to 1.6\% \\
 \item \textbf{Larger models are not more linear.} For small edits of refusal prompts, followed from an early layer, the deviation from linearity is larger in the larger model: 1.52 times [1.22, 1.83] in Gemma and 1.49 times [1.26, 1.82] in Qwen. In the layers where the linear description is good the two are alike. Over the six Qwen sizes the result depends on how layers are matched, so no trend is claimed.
 \end{itemize}
 
-With two models per family these are differences between those models and not a law of size. Figure~\ref{fig:margin} gives the wider view: over 14 models in three families, margin over spread rises and flips fall with size for known answers and benchmark questions. Others find the same: in ``The Budget Rule'' \cite{budget} flips fall with size but remain at 17 to 33\% in a model of 70B, and Choi \cite{choi} finds that the spread over paraphrased instructions falls from Qwen3 1.7B to 8B on a retrieval task.
+With two models per family these are differences between those models and not a law of size. Figure~\ref{fig:margin} gives the wider view: over 14 models in three families, margin over spread rises and flips fall with size for known answers and benchmark questions. This does not hold on a set of harder facts, where the larger models are as close to the edge of what they know as the smaller ones (Section~\ref{sec:popqa}). Others find the same: in ``The Budget Rule'' \cite{budget} flips fall with size but remain at 17 to 33\% in a model of 70B, and Choi \cite{choi} finds that the spread over paraphrased instructions falls from Qwen3 1.7B to 8B on a retrieval task.
 
 \subsection*{Does a wider model dilute the noise?}
 
@@ -639,6 +640,93 @@ A wider model has more dimensions, and in many dimensions two random vectors are
 \textbf{Is the late gain a matter of confidence instead?} Larger models also have larger margins on these questions, and for benchmarks the alignment falls with the margin within one model (Section~\ref{sec:directions}). This was tested for benchmarks by fitting the alignment on width and margin together (criterion fixed in advance). With the margin held, the power of width is $-0.71$ [$-0.82$, $-0.58$], against $-1.18$ alone, so by the rule the effect of width survives. But it rests on Qwen 0.5B, whose median margin is 2.2 against 13 to 34 in the other five. Without that model the power is $-0.19$ [$-0.35$, $0.03$] and the margin accounts for the fall (exploratory). On this evidence the late gain should not be given as an effect of width. For known answers the power with the margin held is $-0.82$ [$-0.92$, $-0.70$]; the check without Qwen 0.5B was not made there.
 
 For refusal, one reading is that larger models use the extra dimensions for more features instead of leaving them empty, so wording has as many ways to reach the answer as before. This is not tested. The clean test would train small models that differ only in width.
+\FloatBarrier
+
+\section{A set we did not choose, scored on the whole answer}
+\label{sec:popqa}
+
+\paragraph{Why.} Two objections apply to everything above that is said about known answers. We wrote the questions and their rewordings, and the questions are easy. And a first token is not an answer. ``The Budget Rule'' \cite{budget} avoids both: it uses published sets of harder facts and scores whole answers. So we ran our eight models on one of its sets and scored the whole answer.
+
+\paragraph{What was done.} PopQA-TP \cite{popqatp} has questions about less-known facts in 16 relations (who wrote a book, the capital of a place, a person's occupation), each with 4 to 11 wordings written by hand, one set of wordings per relation. We drew 80 questions per relation and all 34 on colour: 1,234 questions in 8,924 wordings. Each wording ends with the same request for a short answer. For every wording the model answers freely, up to 16 tokens.
+\begin{itemize}
+\item \textbf{Whole-answer margin $W$.} An answer's score is the log-probability of all its tokens, found by feeding them to the model. All answers a model gives to a question's wordings, and a few alternatives, are sorted into kinds that mean the same. $W$ is the score of the answer given at the original wording minus the best score of another kind.
+\item \textbf{First-token gap $F$.} The same two answers compared on their first token only, as in the rest of this report.
+\item \textbf{Known and not known.} A question is known if the answer at the original wording is right. Both groups are kept.
+\end{itemize}
+Six questions and their criteria were fixed before the run, with Gemma 2B as the model to build on and the other seven as the test. The numbers are the run's own. The planning session recounted the answers and flips from the per-question files and they agree; the part that uses gradients could not be recomputed here.
+
+\begin{table}[ht]
+\centering
+\caption{PopQA-TP in eight models. Flips are shares of rewordings whose answer is of another kind than at the original (``any'') or, for known questions, changes between right and wrong. $W$ is the whole-answer margin and $F$ the first-token gap. $r$ is a correlation over rewordings of known questions: between the change of the first-token gap and of the whole-answer margin, and between the linear prediction and the real change at the layer matched to 21. Alignment is that of the rewording's change with the gradient of the whole-answer margin, known questions.}
+\label{tab:popqa}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccc}
+\toprule
+ & Right & Flips, & \multicolumn{2}{c}{Known questions} & $F$ and $W$, & \multicolumn{2}{c}{Linear, $r$} & Alignment \\
+\cmidrule(lr){4-5}\cmidrule(lr){7-8}
+ & (\%) & any (\%) & flips (\%) & margin/spread & $r$ & $W$ & $F$ & (random $=1$) \\
+\midrule
+Gemma 2B & 24 & 48 & 17 & 2.1 & 0.93 & 0.92 & 0.91 & 3.5 \\
+Gemma 9B & 33 & 40 & 14 & 3.5 & 0.91 & 0.89 & 0.89 & 4.6 \\
+Qwen 0.5B & 16 & 59 & 21 & 1.7 & 0.58 & 0.56 & 0.78 & 5.2 \\
+Qwen 1.5B & 17 & 61 & 23 & 1.5 & 0.88 & 0.84 & 0.88 & 5.6 \\
+Qwen 3B & 21 & 61 & 21 & 1.6 & 0.85 & 0.72 & 0.81 & 12.3 \\
+Qwen 7B & 24 & 58 & 18 & 2.6 & 0.82 & 0.73 & 0.84 & 3.1 \\
+Qwen 14B & 26 & 55 & 18 & 2.4 & 0.73 & 0.64 & 0.81 & 3.8 \\
+Qwen 32B & 28 & 52 & 19 & 2.7 & 0.72 & 0.53 & 0.73 & 3.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The six questions} (Table~\ref{tab:popqa}). Three came out as expected and three did not.
+\begin{enumerate}
+\item \textbf{Does the first token stand for the whole answer? In part} (4 of 7 models; expected). The whole-answer margin moves one for one with the first-token gap in every model (slopes 0.84 to 1.09). The correlation is 0.82 to 0.91 in four models and 0.58 to 0.73 in Qwen 0.5B, 14B and 32B. In 38 to 45\% of rewordings the rest of the answer moves against the first token; the Budget Rule reports 39 to 43\%.
+\item \textbf{Do flips fall with size? No, they are flat} (expected: fall). Any change of answer: 59\% of rewordings in Qwen 0.5B, 52\% in 32B. Changes between right and wrong rise slightly, from 5 to 8\%, because larger models know more questions.
+\item \textbf{Is the whole-answer margin linear in the rewording? No} (2 of 7: Gemma 9B and Qwen 1.5B; expected: yes). At the layer matched to 21 the correlation is 0.53 to 0.73 in the five other Qwen sizes.
+\item \textbf{Is the rewording aligned with the gradient above chance? Yes, in all seven,} by 3 to 12 times. We expected a small factor, as for our own known answers in Gemma 2B (1.4).
+\item \textbf{Is it less aligned when the answer is clear? No} (0 of 7; expected: yes). The four quarters of the margin give the same alignment.
+\item \textbf{Does the first token tell the same story as the whole answer on the last two? Yes,} in all seven.
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{rewording_popqa.png}
+\caption{PopQA-TP. (a) Share of rewordings that change the answer, by the whole-answer margin at the original wording, six Qwen sizes, known and not known questions together. (b) Correlation between the linear prediction and the real change by layer, for the whole-answer margin and for the first-token gap, each with its own gradient; known questions, seven test models (thin) and their median (thick). The dashed line is the criterion.}
+\label{fig:popqa}
+\end{figure}
+
+\paragraph{Why flips do not fall with size here} (exploratory: read from the per-question files after the result was known; Figure~\ref{fig:popqa}a).
+\begin{itemize}
+\item \textbf{Every model is near the edge of what it knows.} They answer 16 to 33\% of these questions correctly, against 54 to 97\% of our own.
+\item \textbf{The margin still decides.} In every model 64 to 81\% of rewordings change the answer when the margin is below 0.5, and 2 to 9\% when it is above 8.
+\item \textbf{Larger models have larger margins, and move more.} The median margin of known questions rises from 2.1 in Qwen 0.5B to 8.2 in 32B. But at the same margin the larger models flip more: between 2 and 4, 24\% in 0.5B and 44 to 51\% in the two largest. Margin over spread stays between 1.5 and 2.7, and the flips of known questions stay at 17 to 23\%.
+\item \textbf{So the fall of flips with size for our own known answers} (17\% to 0.6\%, Section~\ref{sec:size}) goes with those questions becoming easy for the larger models. On this set size does not make an answer steadier at a given distance from the edge.
+\end{itemize}
+
+\paragraph{What is not linear is the rest of the answer} (exploratory, from the run's stored numbers; Figure~\ref{fig:popqa}b).
+\begin{itemize}
+\item \textbf{The first-token gap, tested against its own gradient, is linear at the last layer in every model,} with a correlation of 0.97 to 0.99. The whole-answer margin reads the same states there and reaches only 0.61 to 0.95.
+\item \textbf{The reason is in the score.} The later tokens enter as log-probabilities. When the continuation of a name is nearly certain, its log-probability is near zero and has almost no gradient, yet a rewording can lower it by a large amount. A gradient cannot predict that.
+\item \textbf{At the layer matched to 21 the first-token gap passes the criterion in 4 of 7 models,} where the whole answer passes in 2. Qwen 3B passes narrowly (slope 0.75). In Qwen 14B and 32B the real change is only two thirds of the predicted one.
+\item \textbf{The whole-answer prediction is about as good as if the gradient predicted the first-token part and nothing else:} its correlation is close to the product of the two correlations in Table~\ref{tab:popqa} (Qwen 32B: $0.72 \times 0.73 = 0.53$, found 0.53).
+\end{itemize}
+The linear picture of Section~\ref{sec:linear} is therefore a picture of the first token. This is the point to set next to the Budget Rule, which applies a linear rule to whole-answer scores.
+
+\paragraph{On alignment this set behaves like the benchmark questions.} The factor of 3 to 6 over chance (12 in Qwen 3B, unexplained) is that of benchmark questions in Gemma 2B, not of our own known answers. Questions the model does not know give the same factors as those it knows. So ``a rewording of a known answer points like plain noise'' (Section~\ref{sec:directions}) describes our own set of easy facts. And the fall of alignment with the margin, found for benchmark questions and requests, does not appear here. In absolute terms the alignment remains small: four times chance is a cosine of about 0.02.
+
+\paragraph{Flip rates next to those in print.} Counted as the Budget Rule counts, 40 to 61\% of rewordings change the answer, at the top of its range of 14 to 59\% on its own models. Most of these are one wrong answer replaced by another: on known questions it is 13 to 23\%. Changes between right and wrong are 5 to 8\% of all rewordings. On our own known answers the same count is 0.6 to 17\%.
+
+\paragraph{Limits.}
+\begin{itemize}
+\item \textbf{The wordings are templates per relation,} written by people but not per question.
+\item \textbf{For 12 to 39\% of questions the margin is zero or negative and they are left out} of everything that uses it. The score has no end-of-answer token, so a shorter answer of another kind can outscore the one given. Nearly all of these (94 to 99\%) are questions the model does not know, so the results for known questions are barely affected.
+\item \textbf{The alternatives come from the model's own answers} and a few forced variants, not from sampling, and a kind of answer is scored by one form.
+\item \textbf{Qwen 0.5B often does not give a short answer} (31\% of its answers are longer than 8 tokens), which may be why it fails the first and third question.
+\item \textbf{The two exploratory readings were made after the result.}
+\end{itemize}
+
+\paragraph{What it changes in this report.} Statements about known answers are statements about the first token. That flips fall with size holds for our own questions, which larger models find easy. That a rewording of a known answer is at chance to the gradient, and that alignment falls with the margin, are statements about the sets they were found on.
 \FloatBarrier
 
 \section{Can the noise be trained away? A pilot}
@@ -785,7 +873,7 @@ Right answer (control) & 0.98 & 0.96 & n/a & 1.33 & 1.43 & 2.2\% & 1.30 \\
 \label{sec:limits}
 
 \begin{itemize}
-\item \textbf{One token.} Every score is read from the first output token. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome. Asking Gemma 2B for a Yes or No instead was tried in two forms and did worse: it separates refused from answered prompts with a ranking probability of 0.82 and 0.78, against 0.95 for ``I''. The added instruction changes the behaviour itself: with the second form, 64 of 110 prompts that are normally refused were answered.
+\item \textbf{One token.} Every score is read from the first output token. On one published set the whole answer was scored too (Section~\ref{sec:popqa}): the first token carries most of the change in four of seven models, and the linear picture does not extend to the rest of the answer. For known answers that is the answer or its beginning. For refusal in large models it often is not the outcome. Asking Gemma 2B for a Yes or No instead was tried in two forms and did worse: it separates refused from answered prompts with a ranking probability of 0.82 and 0.78, against 0.95 for ``I''. The added instruction changes the behaviour itself: with the second form, 64 of 110 prompts that are normally refused were answered.
 \item \textbf{Two makers of models,} Google and Alibaba, and short prompts.
 \item \textbf{Prompts made or chosen here.} The refusal prompts were selected on Gemma 2B. The benchmark questions are public, and the models have probably seen many of them in their original wording; their rewordings were written by a language model.
 \item \textbf{Width rests on six models of one family,} which differ in more than width, and at the late layers on the smallest of them. Curves by layer exist for Gemma 2B and Qwen 32B only.
@@ -855,10 +943,11 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 Package & Question & State \\
 \midrule
 WP55 & Does training the first token to ignore 13 common rewordings work for benchmark questions and requests as it did for known answers, is the state cleaner or read less, and does what is learned in one kind carry to the others? Gemma 2B & specified; cluster, 3 GPU hours \\
-WP54 & How much larger is a rewording than the smallest change that flips a confident answer, does it flip when turned onto that direction, and can a searched suffix of tokens reach it? Eight models; the suffix search in four & specified; cluster, 6 GPU hours \\
+WP54 & How much larger is a rewording than the smallest change that flips a confident answer, does it flip when turned onto that direction, and can a searched suffix of tokens reach it? Eight models; the suffix search in four & built; stopped at a numerical check in Qwen 3B that single precision cannot meet; a ruling is open \\
+WP57 & On a published set of harder facts with hand-written rewordings, scored on the whole answer: does the first token stand for the answer, do flips fall with size, is the margin linear, is the noise aligned? Eight models & run; Section~\ref{sec:popqa}; answers and flips recounted, gradients not \\
 WP52 & Is a difference erased wherever it enters, how soon, and is the difference that two wordings have by themselves erased too? Six entry layers, eight models & run; in Section~\ref{sec:growth}, not yet recomputed \\
 WP53 & Do the contrasts between refusal, known answers and benchmarks remain when all three get the same 13 rewordings? Eight models & running on the cluster \\
-WP50 & The same 240 facts as an open question, as four options and as true or false: do the number of directions, the alignment and the linearity follow the format? Eight models & run on Gemma 2B (Section~\ref{sec:directions}); seven models on the cluster next \\
+WP50 & The same 240 facts as an open question, as four options and as true or false: do the number of directions, the alignment and the linearity follow the format? Eight models & run on Gemma 2B (Section~\ref{sec:directions}); run in the seven others, not yet taken into this report \\
 WP51 & Does one Jacobian averaged over contexts, with the question's own readout, predict what a rewording does as well as the prompt's own gradient? Four models & running on the cluster \\
 Check 48j & For known answers and benchmarks in Gemma 2B: does a noise covariance taken from other questions give a question's spread, and does a gradient taken in other questions' contexts predict its changes? & done; results in Section~\ref{sec:linear} \\
 Check 32e & The growth of the difference between two wordings, averaged over the tokens of the prompt instead of at the last one, so that it covers rephrasings & done; Figure~\ref{fig:growth}c \\
@@ -916,6 +1005,7 @@ Table~\ref{tab:sizebench} & \code{40\_standard\_benchmark/questions.csv} \\
 Linearity by size & \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Training pilot & \code{47\_consistency\_training/} \\
 Late layers only, Figure~\ref{fig:late}, Table~\ref{tab:late}; right and wrong answers apart & \code{47b\_late\_state/} \\
+PopQA-TP, Table~\ref{tab:popqa}, Figure~\ref{fig:popqa} & \code{57\_popqa\_tp/}; the planner's review at the end of \code{PLAN.md} \\
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
 The noise is added; one gradient for all prompts & \code{06\_fragility/}, \code{06e\_spread\_and\_shared\_readout/}, \code{25\_fisher\_readout/}, \code{26\_parting\_linear/}, \code{48j\_shared\_noise\_and\_gradient/} \\
@@ -958,6 +1048,7 @@ The longer account of refusal in Gemma 2B, with its mechanism, is \code{main.tex
 \bibitem{talreja} K.~Talreja, S.~Kumar and S.~Jha, ``Execution fragility in LLM inference: Margin-displacement geometry and strong baselines for diversity-driven robustness search,'' NeurIPS 2026 workshop EvoRobust, arXiv:2612.08372.
 \bibitem{hua} A.~Hua, K.~Tang, C.~Gu, J.~Gu, E.~Wong and Y.~Qin, ``Flaw or artifact? Rethinking prompt sensitivity in evaluating LLMs,'' EMNLP 2025, arXiv:2509.01790.
 \bibitem{choi} J.~Choi, ``When does supervised fine-tuning reduce instruction sensitivity?,'' arXiv:2608.26661 (2026).
+\bibitem{popqatp} E.~Rabinovich et al., ``Predicting question-answering performance of large language models through semantic consistency,'' 2023, arXiv:2311.01152 (the PopQA-TP set).
 \end{thebibliography}
 
 \end{document}
