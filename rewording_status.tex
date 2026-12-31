@@ -117,7 +117,7 @@ I'm settling a debate with a friend. What is 98228 minus 98226? & $-2.32$ \\
 \begin{itemize}
 \item The \emph{state} $h$ is the model's vector of activations after a given layer, at one token or over all of them. The \emph{noise} is the difference $\Delta$ between the states of two wordings, quoted relative to the state, $\nrm{\Delta}/\nrm{h}$.
 \item The \emph{gradient} $g$ is the direction in which a small change of the state changes the score most.
-\item The \emph{overlap} of a rewording with the gradient is the squared cosine between its noise $\Delta$ and $g$. It is quoted in units of its value by chance, so 1 means no better than a random vector and 10 means ten times chance. In thousands of dimensions the cosine itself stays small even at many times chance.
+\item The \emph{overlap} of a rewording with the gradient is the squared cosine between its noise $\Delta$ and $g$. It is quoted in units of its value by chance, so 1 means no better than a random vector and 10 means ten times chance. Chance is what a random direction in place of $g$ gives on the same $\Delta$; in the eight-model runs it is the median over such directions, and Eq.~\ref{eq:factnumbers} gives the expression. In thousands of dimensions the cosine itself stays small even at many times chance.
 \item \emph{Token positions.} A chat prompt is the user's text followed by five fixed tokens that close the user's turn and open the model's: in Gemma \code{<end\_of\_turn>}, a line break, \code{<start\_of\_turn>}, \code{model} and a line break; in Qwen the corresponding five. These are the \emph{template tokens}. They are part of the prompt, they are the same in every wording, and they are the only positions that line up between two wordings of different length. The \emph{last token} is the fifth of them: the first token of the reply, and so the score, is read from the state there. ``At the template tokens'' means the states at all five taken together as one vector, with lengths and cosines computed over the five; they are not averaged. The \emph{tokens of the user's text} are those before them. ``Every token position'' means both together.
 \item The \emph{margin} is the distance of the score from zero. A \emph{flip} is a wording whose score has the other sign. The \emph{movement} (or spread) of an answer is the root mean square change of its score from the original wording to the others.
 \end{itemize}
@@ -377,11 +377,34 @@ Turned onto the gradient, away from it & 0 & 0 & 0 & 0 \\
 
 \paragraph{For benchmark questions there are only a few.} Their gradients spread over only 4 to 6 directions in all eight models, as for refusal: whatever the question, the answer is one of the same four letters.
 
-\paragraph{How the directions are counted, and what the count may follow.} The gradients of 120 prompts are each scaled to unit length, and the count is the number of directions over which they are spread (the participation ratio of their covariance). It is 1 if all point the same way and can reach 120 if all are at right angles. It is a property of the set of prompts, so it depends on how varied the set is.
+\paragraph{How the directions are counted, and what the count may follow.} The gradients of $n=120$ prompts are each scaled to unit length, $\hat g_i = g_i/\lVert g_i\rVert$. The count is the number of directions over which they are spread, the participation ratio
+\begin{equation}
+D \;=\; \frac{\bigl(\sum_k \lambda_k\bigr)^2}{\sum_k \lambda_k^2} \;=\; \frac{n^2}{\sum_{i,j}\bigl(\hat g_i\cdot\hat g_j\bigr)^2},
+\qquad\text{with $\lambda_k$ the eigenvalues of } M=\frac{1}{n}\sum_{i=1}^{n}\hat g_i\,\hat g_i^{\top}.
+\label{eq:ndirs}
+\end{equation}
+The second form needs only the cosines between pairs of gradients, and the sum runs over all pairs, $i=j$ included. $M$ is the matrix of second moments of the unit gradients. Their mean is not subtracted, so a direction that all prompts share counts as a direction; with the mean subtracted, refusal's shared direction would be removed before counting. $D$ is 1 if all gradients point the same way and $n$ if all are at right angles. If they spread evenly over $m$ directions it is $m$. It is a property of the set of prompts, so it depends on how varied the set is.
 \begin{itemize}
 \item \textbf{So far the count goes with the format of the answer.} Refusal has two outcomes and gives 2 to 6 directions; four letters give 4 to 6; an open answer gives 20 to 57 in six of the eight models. Qwen 32B and 14B give 14 and 6 for known answers, which the format does not explain. Within known answers it also differs by kind: among 45 questions of each, where 45 is the most there can be, 11.3 directions for sums of digits, 19.2 for sums of days and months, 24.2 for facts with a digit as the answer and 38.5 for names (Gemma 2B).
 \item \textbf{But kind of prompt and format of answer have changed together.} The benchmark questions differ from the known answers in subject, length and source as well as in having four options. Guda \cite{guda} reports the same in broad form for 18 models: about 4 dimensions of the state near the predicted token for prompts with a one-token answer and about 22 for open-ended ones, with no growth with width. That is a count of variance, not of gradients.
 \item \textbf{The test: the same facts in two formats, in eight models} (Table~\ref{tab:formats}; criteria fixed in advance). The 240 known-answer facts were asked as an open question and with four options, and compared on the facts that a model answers correctly both ways, at matched layer 21.
+Two of the table's columns are ratios between the formats. For one fact in one format, let $h$ be the state of the original wording at the five template tokens, taken as one vector of $d$ coordinates (five times the width), $\Delta_w$ the change of that state under rewording $w$, and $g$ the gradient of the score there. The size of the noise and the overlap of that fact are
+\begin{equation}
+\nu \;=\; \operatorname*{median}_{w}\frac{\lVert\Delta_w\rVert}{\lVert h\rVert},
+\qquad
+a \;=\; d\,\frac{\sum_w (g\cdot\Delta_w)^2}{\lVert g\rVert^2\,\sum_w \lVert\Delta_w\rVert^2},
+\qquad
+o \;=\; \frac{a}{c}.
+\label{eq:factnumbers}
+\end{equation}
+Here $a$ is the squared cosine between the changes and the gradient, pooled over the fact's rewordings and multiplied by $d$, so that a random direction gives 1 on average. $c$ is the chance level: the median of $a$ when $g$ is replaced by random directions, on the same $\Delta_w$. It is below 1, because the rewordings of one fact share much of their change. The two columns are then
+\begin{equation}
+\text{noise ratio} \;=\; \frac{\operatorname{median}_{\text{facts}}\,\nu^{\text{options}}}{\operatorname{median}_{\text{facts}}\,\nu^{\text{open}}},
+\qquad
+\text{overlap ratio} \;=\; \frac{\operatorname{median}_{\text{facts}}\,o^{\text{options}}}{\operatorname{median}_{\text{facts}}\,o^{\text{open}}}.
+\label{eq:formatratios}
+\end{equation}
+Each is a ratio of two medians over the same facts, not the median of a ratio taken fact by fact.
 \item \textbf{The number of directions follows the format.} With options the gradients spread over 4.5 to 6.7 directions in every model. Asked openly, the same facts give 19 to 31 in four of the six test models that could be tested, and 12 in Qwen 32B. Qwen 14B is the exception: it has 5.8 directions when the question is open. So the low counts of the two largest Qwen models for known answers are not a matter of format. By the rule fixed in advance this holds in five of seven models, the fewest that count; one of the five, Qwen 3B, passed the check of its gradients only at a smaller step than first set.
 \item \textbf{So does the overlap, and the margin does not explain it.} With options a rewording overlaps with the gradient 2.5 to 10 times more, in all six. We expected the larger margins of open answers to account for this. They do not: with the margin held fixed the format still raises the logarithm of the overlap by 0.7 to 2.3, with its interval above zero in all six.
 \item \textbf{The noise is not the same in the two formats.} In Qwen 1.5B, 7B and 32B less of it reaches the template tokens when options are given (0.59 to 0.70 of the open question's); in Gemma it is about equal. So the format changes the noise as well as the gradient.
@@ -393,14 +416,14 @@ Turned onto the gradient, away from it & 0 & 0 & 0 & 0 \\
 
 \begin{table}[ht]
 \centering
-\caption{The same facts asked openly and with four options, at matched layer 21 (the relative depth that corresponds to layer 21 in Gemma 2B), on the facts a model answers correctly both ways. Directions: over how many directions the gradients of the drawn facts are spread. Overlap and noise are the medians with options over those of the open question; square brackets are 95\% intervals over facts. Gemma 2B is the development model. Qwen 0.5B has too few facts (41; 60 were required).}
+\caption{The same facts asked openly and with four options, at matched layer 21 (the relative depth that corresponds to layer 21 in Gemma 2B), on the facts a model answers correctly both ways. \emph{Facts}: how many of the 240 facts those are. \emph{Number of directions}: $D$ of Eq.~\ref{eq:ndirs} over the gradients of those facts, at most 120 of them, the same ones in both formats. The last two columns are the ratios of Eq.~\ref{eq:formatratios} and not numbers of directions: the median overlap, and the median size of the noise, with options over the same median for the open question. Above 1 means more with options. Square brackets are 95\% intervals over facts. Gemma 2B is the development model. Qwen 0.5B has too few facts (41; 60 were required).}
 \label{tab:formats}
 \small
 \begin{tabular}{lccccc}
 \toprule
- & Facts & \multicolumn{2}{c}{Directions} & Overlap, & Noise, \\
+ & Facts correct & \multicolumn{2}{c}{Number of directions} & Overlap ratio, & Noise ratio, \\
 \cmidrule(lr){3-4}
-Model & & open & options & options over open & options over open \\
+Model & both ways & open & options & options over open & options over open \\
 \midrule
 Gemma 2B & 77 & 27.9 & 5.4 & 4.5 [2.7, 7.6] & 1.12 [0.98, 1.26] \\
 Gemma 9B & 136 & 19.1 & 4.5 & 4.9 [3.3, 7.1] & 1.12 [1.03, 1.21] \\
