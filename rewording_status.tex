@@ -48,6 +48,7 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \item \textbf{The linear test was repeated with every token position} (Gemma 2B; Section~\ref{sec:linear}). The test so far used the five template tokens of one layer. For small edits that keep the tokens aligned, the prediction with every position has a correlation of 0.74 to 0.91 with the real change from layer 6 on, against 0.29 to 0.42 at the template tokens. The effect of a rewording reaches the template tokens between layers 15 and 18, so the low correlations below that were mostly a matter of where the effect sits.
 \item \textbf{A search along citation links found closer work than the earlier searches,} now cited in each section. Two points can no longer be claimed as new: that layers learn to write against a difference \cite{chen}, and that the answer moves by the rewording's shift along the gradient \cite{budget}.
 \item \textbf{Consistency training in all three kinds of prompt was specified} (Section~\ref{sec:next}). The pilot trained on known answers only.
+\item \textbf{The training pilot was repeated with the ``same state'' loss on late layers only} (Gemma 2B; Section~\ref{sec:train}; the run's own report). Even when only the final layer is asked to agree, the model blocks the wording in its first layers: two thirds of the reduction is there at layer 6. It still does not carry over to a phrasing it was not trained on. How early it acts depends on how hard it is trained.
 \end{itemize}
 
 \paragraph{The findings behind it.}
@@ -710,7 +711,58 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 3.70 & 0.9\% \\
 \label{fig:train}
 \end{figure}
 
-\paragraph{Where the cleaning happens.} Figure~\ref{fig:train} shows it by layer. The copy trained for the same answer still takes in the wording: at layer 6 it has 96\% of the noise. It removes it on the way up, to 72\% at layer 22. The copy trained for the same state blocks it in the first few layers. That is partly built in: its loss covers every layer, and before training layers 0 to 12 supply about 46\% of it (last token). Early layers are where the words are read in, so two wordings should be allowed to differ there. This copy may have learned to ignore an opening, and not that two wordings mean the same: on the second phrasing without an opening its answers move almost as much as before (0.97 of the original movement, against 0.84 for ``same answer''; exploratory). Copies with the loss on the last half, the last quarter or the final layer only are planned.
+\paragraph{Where the cleaning happens.} Figure~\ref{fig:train} shows it by layer. The copy trained for the same answer still takes in the wording: at layer 6 it has 96\% of the noise. It removes it on the way up, to 72\% at layer 22. The copy trained for the same state blocks it in the first few layers. That is partly built in: its loss covers every layer, and before training layers 0 to 12 supply about 46\% of it (last token). Early layers are where the words are read in, so two wordings should be allowed to differ there. This copy may have learned to ignore an opening, and not that two wordings mean the same: on the second phrasing without an opening its answers move almost as much as before (0.97 of the original movement, against 0.84 for ``same answer''; exploratory). Is the early blocking only what the loss asked for? Copies with the loss on late layers alone were run to find out.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.80\textwidth]{rewording_late_state.png}
+\caption{Noise of wording left in the state, by layer, as a share of its value before training, when the ``same state'' loss covers all layers, the last half, the last quarter or the final layer alone. A triangle marks the first layer in a copy's loss. ``Same answer'' and the control are those of Figure~\ref{fig:train}. Same questions and openings as Table~\ref{tab:train}; the four ``same state'' curves average two seeds.}
+\label{fig:late}
+\end{figure}
+
+\paragraph{Asking only the late layers} (Figure~\ref{fig:late}, Table~\ref{tab:late}; the run's own report, checked here against its stored tables, not recomputed from states). The ``same state'' loss covers all 26 layers, so that copy was told to block the wording early. Three more copies were trained with the loss on fewer layers: the last half (13 to 25), the last quarter (19 to 25) and the final layer alone. In the loss above, the sum over $L$ then runs over those layers only. Everything else is unchanged, and the trained matrices stay in all 26 layers, so each copy is free to act early or late. Each was trained with two seeds. Three questions were fixed before the run:
+\begin{enumerate}
+\item \textbf{Is the wording still blocked early when nobody asks for it? Yes.} Even with only the final layer in the loss, the noise at layer 6 falls to 48\% of its value before training, and to 33\% at the last layer. On a logarithmic scale, 0.66 [0.65, 0.67] of the final reduction is already there at layer 6 (last quarter 0.67, last half 0.72, all layers 0.91, ``same answer'' 0.12). The bar set in advance was one half. For the final layer alone we had expected less than that.
+\item \textbf{Does a copy that is free in its early layers carry over to a different phrasing? No.} On the second phrasing without an opening, the answer of the last-quarter copy moves 0.96 [0.90, 1.03] times as far as before training, like that of the copy with all layers (0.97 [0.92, 1.04]). ``Same answer'' reaches 0.84 [0.75, 0.94]. So the narrow reach of ``same state'' did not come from its loss on the early layers.
+\item \textbf{Does the answer still follow the state? Yes.} The response of the score to a given amount of noise at the last layer is unchanged in all three new copies (0.99 to 1.01, intervals within 0.93 to 1.06), and so is the margin. As before, there is just less noise.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{The ``same state'' training with its loss on fewer layers (Gemma 2B). Every column but the flips is a multiple of the value before training. New questions of the trained kinds, all openings, except the last column: the second phrasing without an opening, which no copy was trained on. Noise at the last token. \emph{Share at layer 6}: the reduction of the noise at layer 6 over that at layer 25, on a logarithmic scale. Two seeds averaged for the four ``same state'' rows, which is why the first differs slightly from Table~\ref{tab:train}.}
+\label{tab:late}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+ & Noise, & Noise, & Share at & Movement of & & Flips & Movement, \\
+Loss on & layer 6 & layer 25 & layer 6 & the answer & Safety & (3.7\% before) & 2nd phrasing \\
+\midrule
+All layers (0 to 25) & 0.30 & 0.27 & 0.91 & 0.27 & 3.72 & 1.1\% & 0.97 \\
+Last half (13 to 25) & 0.43 & 0.31 & 0.72 & 0.31 & 3.21 & 1.1\% & 0.95 \\
+Last quarter (19 to 25) & 0.48 & 0.33 & 0.67 & 0.33 & 2.97 & 1.4\% & 0.96 \\
+Final layer (25) & 0.48 & 0.33 & 0.66 & 0.32 & 3.09 & 1.3\% & 0.95 \\
+\midrule
+Same answer & 0.96 & 0.68 & 0.12 & 0.57 & 1.49 & 2.4\% & 0.84 \\
+Right answer (control) & 0.98 & 0.96 & n/a & 1.33 & 1.43 & 2.2\% & 1.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Where it is blocked.} All three new copies lose most of the noise over layers 1 to 3, a little more up to about layer 15, and are level after that. None waits for the layers its loss names. A likely reason, which was not tested: the cheapest way to make the last state alike is to keep the opening from being read into the template tokens at all, and the trained matrices in the first layers can do that.
+\item \textbf{Fewer layers in the loss give a somewhat smaller effect.} Safety rises 3.0 to 3.2 times, against 3.7 with all layers. Flips under openings fall from 3.7\% to between 1.1 and 1.4\%. Under the second phrasing they go from 8.5\% to about 7\% in all four copies.
+\item \textbf{How early depends on how hard the copy is trained.} With a learning rate of $3\times10^{-5}$ in place of $10^{-4}$ (one of the four splits, one seed, no criterion fixed), the share at layer 6 is 0.60 for the last half and 0.51 to 0.52 for the two latest copies, which is at the bar. The noise at the last layer then falls less as well. The intervals above come from resampling questions and do not cover this. So ``early'' is firm for the last half and at the edge for the other two.
+\item \textbf{Side effects.} Of 120 borderline requests, the share on the refusing side goes from 50\% to between 43 and 46\% in all four copies. The change of the first word on 200 unrelated harmless prompts is about half as large for the two latest copies as with all layers (0.02 against 0.04, as a divergence between the two distributions), and ten times smaller still for ``same answer''.
+\item \textbf{What follows.} The rule was fixed beforehand: the late loss would be carried into the next training study only if it blocked the wording late or carried over better. It did neither, so that study keeps ``same answer'' and ``same state'' on all layers. Since freeing the early layers did not widen the reach, training on rephrasings themselves is the open route (Section~\ref{sec:next}).
+\end{itemize}
+
+\paragraph{Right and wrong answers apart} (exploratory; from the stored results of the first three copies, after their outcome was known). Before training the model answers 187 of the 240 test questions rightly and 53 wrongly. Does training treat the two alike?
+\begin{itemize}
+\item \textbf{The control makes wrong answers firmer too, and by more.} Its margin grows 1.7 times for right answers and 3.1 times for wrong ones. This is partly built in, since the control is rewarded for the original model's own answer, right or wrong. Of the wrong answers 17\% [8, 27] become right; for those that stay wrong the margin still grows 2.9 times. So part of the control's gain in safety is confidence in wrong answers.
+\item \textbf{``Same answer'' and ``same state'' treat the two groups alike.} ``Same answer'' lowers the margin by about 15\% in both, and ``same state'' leaves it unchanged in both. Both lower the movement of the answer in both groups (``same state'' to 0.27 and 0.28 of its value before). A wrong answer becomes as steady as a right one: steadier is not more right.
+\item \textbf{Limits.} The wrong group is 53 questions, 30 of them from two of the twelve kinds, so right against wrong is partly a comparison of kinds. The groups are chosen by the score before training, so some movement back towards the average is expected within a copy; the comparison between copies does not have this problem. No interval was computed for the difference between groups.
+\end{itemize}
 
 \paragraph{Does it help in practice?} Not clearly.
 \begin{itemize}
@@ -719,7 +771,7 @@ Same state & 0.27 & 1.01 & 0.27 & 1.00 & 3.70 & 0.9\% \\
 \item \textbf{Side effects.} Accuracy on known answers did not fall in any copy. The copy trained for the same state changed most elsewhere: of 120 borderline requests, the share on the refusing side went from 50\% to between 42 and 47\%.
 \end{itemize}
 
-\paragraph{What to take from it.} Rewarding right answers does not clean the state; rewarding consistency does, in part and late in the network. This is one model, with a small adapter, about 300 short questions and one kind of rewording. The size of the training set was not varied, so the numbers in Table~\ref{tab:train} may change with more or more varied training; the contrast between the three losses is the result. No conclusion of this report rests on it.
+\paragraph{What to take from it.} Rewarding right answers does not clean the state. Rewarding consistent answers does, in part and late in the network. Rewarding a consistent state blocks the wording in the first layers, also when only the final layer is rewarded, and still does not carry over to a phrasing it was not trained on. This is one model, with a small adapter, about 300 short questions and one kind of rewording. The size of the training set was not varied, so the numbers in Table~\ref{tab:train} may change with more or more varied training; the contrast between the three losses is the result. No conclusion of this report rests on it.
 \FloatBarrier
 
 \section{Other ways to change the prompt (refusal, Gemma 2B only)}
@@ -812,7 +864,7 @@ Check 48j & For known answers and benchmarks in Gemma 2B: does a noise covarianc
 Check 32e & The growth of the difference between two wordings, averaged over the tokens of the prompt instead of at the last one, so that it covers rephrasings & done; Figure~\ref{fig:growth}c \\
 Check 48k & Put the part of a rewording's change along the gradient, the part across it, and the whole turned onto the gradient into Gemma 2B, each alone & done; Table~\ref{tab:turned} \\
 Check 48l & The linear test with the gradient and the difference at every token position, for small edits that keep the tokens aligned; and how much of a rewording's effect the template tokens carry at each layer & done; Section~\ref{sec:linear} \\
-WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & running on the cluster \\
+WP47b & Is the noise still blocked early if only late layers are trained to agree, and does that carry over to rephrasings? & run; in Section~\ref{sec:train}, not yet recomputed from states \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified; cluster \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & tried on Gemma 2B; optional now that WP54 asks for the worst case directly \\
 \bottomrule
@@ -863,6 +915,7 @@ Numbers against names, Table~\ref{tab:size} & \code{38\_known\_answers\_scale/} 
 Table~\ref{tab:sizebench} & \code{40\_standard\_benchmark/questions.csv} \\
 Linearity by size & \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Training pilot & \code{47\_consistency\_training/} \\
+Late layers only, Figure~\ref{fig:late}, Table~\ref{tab:late}; right and wrong answers apart & \code{47b\_late\_state/} \\
 Added sentences and passages & \code{27\_coherent\_perturbations/} \\
 One-word answers (Section~\ref{sec:limits}) & \code{04e\_one\_word\_refusal/} \\
 The noise is added; one gradient for all prompts & \code{06\_fragility/}, \code{06e\_spread\_and\_shared\_readout/}, \code{25\_fisher\_readout/}, \code{26\_parting\_linear/}, \code{48j\_shared\_noise\_and\_gradient/} \\
