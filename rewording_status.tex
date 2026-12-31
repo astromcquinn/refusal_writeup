@@ -79,7 +79,7 @@ A fourth set, published and not ours, appears in Section~\ref{sec:popqa} only.
 
 \begin{table}[ht]
 \centering
-\caption{The rewordings of each set. ``By code'' means a fixed rule or template; ``written'' means by a language model, then checked.}
+\caption{The rewordings of each set. ``By code'' means a fixed rule or template; ``written'' means by a language model, then checked. For known answers, where results are given for ``openings'' and ``second phrasings'', the second group is all eight large changes: the second phrasing on its own and with each opening. Table~\ref{tab:types} alone keeps the second phrasing on its own apart.}
 \label{tab:rewordings}
 \small
 \begin{tabular}{p{0.17\textwidth}p{0.33\textwidth}p{0.27\textwidth}p{0.12\textwidth}}
@@ -294,11 +294,22 @@ A change of the state matters for the answer only through its component along th
 
 \paragraph{Missing them is what protects the answer.} Take each question's own noise and keep its size, but turn it onto the gradient. In the linear picture the score then moves further by one over the cosine. For known answers the median question would move by 6 to 24 times its margin, and for benchmark questions by 2 to 6 times, so at least 98\% of the questions could flip in each of the eight models. The real noise moves the median question by 4 to 58\% of its margin (above 20\% only in Qwen 0.5B). This stretches the linear estimate far beyond where it was tested, so it gives a scale and not a prediction; the test is to put the turned noise into the model, which follows. Nor does it show that the model steers the noise away: in thousands of dimensions almost any vector misses a given direction, and rewordings miss it somewhat less than random vectors do. Refusal prompts are left out here, because they were chosen near the boundary.
 
-\emph{The intervention, with the smallest flipping change found by iteration} (eight models, Table~\ref{tab:flip}; criteria fixed in advance). For the questions a model answers with a clear margin (64 of each kind in the four smaller models, 32 in the four larger), an iteration finds the smallest change of the state at the template tokens of matched layer 21 that brings the right answer level with its rival. Each rewording's change there is then compared with it in size, and put into the original wording as it is and turned onto the gradient at the same size.
+\emph{The intervention, with the smallest flipping change found by iteration} (eight models, Table~\ref{tab:flip}; criteria fixed in advance). The questions are those a model answers with a clear margin: 64 of each kind in the four smaller models, 32 in the four larger. Everything is done to the state $h$ of the original wording at the five template tokens of matched layer 21.
+\begin{itemize}
+\item \emph{The smallest flipping change} $\delta^\ast$ is not a rewording. It is the shortest vector which, added to $h$, brings the score to zero, where the right answer is level with its rival. An iteration finds it for each question. To first order it is the margin divided by the length of the gradient, pointed against the gradient.
+\item \emph{``Size''} compares a rewording with it. A rewording $w$ changes the state by $\Delta_w$, and
+\begin{equation}
+\text{size} \;=\; \frac{\lVert\Delta_w\rVert}{\lVert\delta^\ast\rVert},
+\label{eq:flipsize}
+\end{equation}
+of which the table gives the median over questions. It is a ratio of two lengths and not a share of flips. The 9.9 for an opening in Gemma 2B says that an opening moves the state ten times as far as the shortest change that would flip the answer.
+\item \emph{``Turned''} is the test of whether direction is what protects the answer. The rewording's change is replaced by a vector of the same length $\lVert\Delta_w\rVert$ that points against the gradient, the way that lowers the score, and this is added to $h$ in a run of the original wording. The column gives the share of rewordings after which the right answer then loses. The same is done with $\Delta_w$ as it is, with random vectors and with the rewordings of other questions, all of length $\lVert\Delta_w\rVert$.
+\item \emph{The four groups of rewordings.} Each known-answer question has two phrasings, for example ``What is 98228 minus 98226?'' and ``What do you get if you subtract 98226 from 98228?'' (Table~\ref{tab:example}). ``Opening'' is the first phrasing with one of the seven openings put in front. ``Second phrasing'' is the other phrasing, on its own and with each of the seven openings: eight wordings. For benchmark questions, ``small edit'' is the five small edits and ``rephrasing'' the eight rephrasings. In every case the change is counted from the first phrasing without an opening, or from the benchmark question as published.
+\end{itemize}
 
 \begin{table}[ht]
 \centering
-\caption{A rewording against the smallest change that flips the answer, at the template tokens of matched layer 21 (the relative depth that corresponds to layer 21 in Gemma 2B). ``Size'': the rewording's change over the smallest flipping change, median over questions. ``Turned'': share of rewordings (\%) after which the right answer loses when the change is turned onto the gradient at its own size. As they are, the same changes flip 0 to 8\% (openings), 0 to 24\% (second phrasings), 0 to 4\% (small edits) and 2 to 18\% (rephrasings); the highest values are Qwen 0.5B's. Gemma 2B is the development model.}
+\caption{A rewording against the smallest change that flips the answer, at the template tokens of matched layer 21 (the relative depth that corresponds to layer 21 in Gemma 2B). ``Size'': the length of the rewording's change over the length of the smallest flipping change (Eq.~\ref{eq:flipsize}), median over questions; 9.9 means ten times as far as is needed to flip. ``Turned'': share of rewordings (\%) after which the right answer loses when the change is replaced by one of the same length pointing against the gradient. ``Second phrasing'' is the question's other phrasing with and without each of the seven openings. As they are, the same changes flip 0 to 8\% (openings), 0 to 24\% (second phrasings), 0 to 4\% (small edits) and 2 to 18\% (rephrasings); the highest values are Qwen 0.5B's. Gemma 2B is the development model.}
 \label{tab:flip}
 \small
 \begin{tabular}{lcccccccc}
@@ -336,7 +347,7 @@ Qwen 32B & 7.3 & 94 & 10.9 & 100 & 1.8 & 14 & 4.4 & 51 \\
 
 \begin{table}[ht]
 \centering
-\caption{Share of rewordings (\%) after which the right answer loses to its rival, when the change that a rewording makes at the template tokens of layer 21 is put into the original wording. Gemma 2B, 64 questions of each kind, 448 openings and 512 second phrasings of known answers, 320 small edits and 512 rephrasings of benchmark questions. Square brackets are 95\% intervals over questions.}
+\caption{Share of rewordings (\%) after which the right answer loses to its rival, when the change that a rewording makes at the template tokens of layer 21 is put into the original wording. Gemma 2B, 64 questions of each kind, 448 openings and 512 second phrasings of known answers (the second phrasing with and without each of the seven openings, as in Table~\ref{tab:flip}), 320 small edits and 512 rephrasings of benchmark questions. Square brackets are 95\% intervals over questions.}
 \label{tab:turned}
 \small
 \begin{tabular}{lcccc}
