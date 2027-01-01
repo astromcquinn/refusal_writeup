@@ -32,7 +32,7 @@ Everything is exploratory, in one model (Gemma 2B) on one laptop, with no criter
 
 \paragraph{What is known so far.}
 \begin{enumerate}
-\item \textbf{The network forgets most of the pattern along the tokens, gradually, and by scrambling more than by erasing.} Noise is put in at the embedding with neighbouring tokens made alike, unrelated or opposite. About a quarter of the correlation that was put in is left after six blocks and about 7\% at the last layer, while the difference itself is still 70 to 85\% of its relative size after six blocks: the same push at every token has become a different response at every token. The effect on the answer never had the pattern: pushes that are alike at every token do not add up in the score, even at the embedding, either because the gradient points differently at every token or because a few tokens carry most of it (not yet separated). How often the answer flips does not depend on the pattern until the noise is as large as the state itself (Section~\ref{sec:interim}; known answers only so far, and prompts of at most 22 tokens, which cannot show what happens over long distances).
+\item \textbf{The network forgets most of the pattern along the tokens, gradually, and by scrambling more than by erasing.} Noise is put in at the embedding with neighbouring tokens made alike, unrelated or opposite. About a quarter of the correlation that was put in is left after six blocks and 7 to 10\% at the last layer, in all three kinds of prompt, while the difference itself is still 60 to 93\% of its relative size after six blocks: the same push at every token has become a different response at every token. The effect on the answer never had the pattern, because the gradient points in different directions at different tokens: pushes that are alike do not add up in the score, even at the embedding. How often the answer flips does not depend on the pattern until the noise is as large as the state itself (Section~\ref{sec:interim}). What is left of a common push is common to the whole prompt as far as these prompts reach, so its power at frequency 0 grows with the length of the prompt (Section~\ref{sec:full}).
 \item \textbf{The pattern along the tokens is not what makes a real edit survive.} A copy of a real edit's difference with exactly the same size at every token and exactly the same pattern along the tokens, but pointing in other directions, fades as fast as plain random noise. What matters is which directions the difference points in, and its sign: each accounts for about half of the advantage of a real edit (Section~\ref{sec:surrogates}).
 \item \textbf{The advantage of a real edit shows in the average over tokens, not at the last token.} Averaged over the tokens of the prompt, random noise ends about two to six times smaller than a real edit of the same starting size. At the last token the two end close together (Section~\ref{sec:white}).
 \end{enumerate}
@@ -46,10 +46,10 @@ Everything is exploratory, in one model (Gemma 2B) on one laptop, with no criter
 Part & Rests on & Status \\
 \midrule
 Random noise against real edits (Section~\ref{sec:white}) & 183 known-answer questions, 120 refusal prompts & run in full \\
-Patterned noise at the embedding (Section~\ref{sec:interim}) & 48 known-answer questions & interim: benchmark questions and refusal prompts still running \\
+Patterned noise at the embedding (Section~\ref{sec:interim}) & 48 prompts of each of three kinds & run in full, with the noise drawn two ways \\
 Copies of a real edit at layer 6 (Section~\ref{sec:surrogates}) & 24 prompts of each of three kinds & run in full \\
-Stand-ins for a real edit at the embedding (Section~\ref{sec:ladder}) & 48 known-answer questions & interim, same run \\
-The part along the gradient; one changed token; long prompts (Section~\ref{sec:full}) & & not yet run to the end \\
+Stand-ins for a real edit at the embedding (Section~\ref{sec:ladder}) & 48 prompts of each of three kinds & run in full \\
+Long prompts, 256 to 2,048 tokens (Section~\ref{sec:full}) & 16 neutral texts & handed to the cluster; not yet reported \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -114,20 +114,20 @@ The frequency $f$ is in cycles per token: $f = 0$ is the part that is the same a
 \section{Noise with a pattern along the tokens, put in at the embedding}
 \label{sec:interim}
 
-(Interim: 48 known-answer questions. The run stores one kind of prompt at a time; benchmark questions and refusal prompts were still running on the evening of 31 December. The figures are interim ones and will be replaced.)
+(Gemma 2B; 48 known-answer questions, 48 benchmark questions and 48 refusal prompts; 16 draws of the noise, the same for every $\rho$; medians over prompts with 95\% intervals from resampling prompts. Refusal prompts have sizes and correlations only, no scores or gradients. Known answers and refusal prompts have about 15 tokens, benchmark questions about 61. All engine checks pass: the run without noise reproduces the separate run to $5\times10^{-6}$, and the noise found at the embedding is the noise intended to $10^{-6}$.)
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
-\includegraphics[width=0.85\textwidth]{spectrum_interim_K.png}
-\caption{Interim, known answers. Power spectrum along the user's tokens of the difference made by isotropic noise of each $\rho$ (30\% of the state), and by two real edits, at the embedding and after blocks 6, 13 and 21. The strip at the left of each panel is the value at frequency 0. Dotted at the embedding: the spectrum the noise was drawn to have. At the embedding $\rho = 1$ has no power above frequency 0, so only its point at 0 is drawn. Nothing is drawn below 0.04 cycles per token, because these prompts have at most 22 tokens.}
+\includegraphics[width=0.92\textwidth]{spectrum_full.png}
+\caption{Power spectrum along the user's tokens of the difference made by isotropic noise of each $\rho$ (30\% of the state), and by real edits (black), at the embedding and after blocks 6, 13 and 21, for the three kinds of prompt. The strip at the left of each panel is the value at frequency 0. Dotted at the embedding: the spectrum the noise was drawn to have. Each kind of prompt is drawn down to the lowest frequency its prompts can hold; benchmark questions are longer, so they reach lower.}
 \label{fig:interimspectrum}
 \end{figure}
 
 \begin{itemize}
-\item \textbf{By block 6 most of the pattern that was put in is gone} (Figure~\ref{fig:interimspectrum}). At the embedding the spectra of red and blue noise differ by a factor of fifty or more at both ends of the frequency range. After block 6 they lie within a factor of about two of each other for $\rho$ from $-0.5$ to $1$: all are mildly red. Only the most strongly alternating noise, $\rho = -0.9$, keeps a peak at the highest frequency, and that fades by block 21. On the logarithmic axis of the figure this looks like agreement; Table~\ref{tab:forget} shows what is left.
-\item \textbf{Real edits end with the same spectrum.} At the embedding an edit of one token has a flat spectrum. After block 6 the two edits lie in the band of the noise curves.
+\item \textbf{By block 6 most of the pattern that was put in is gone} (Figure~\ref{fig:interimspectrum}). At the embedding the spectra of red and blue noise differ by a factor of fifty or more at both ends of the frequency range. After block 6 they lie within a factor of about two of each other for $\rho$ from $-0.5$ to $1$: all are mildly red. Only the most strongly alternating noise, $\rho = -0.9$, keeps a peak at the highest frequency, and that fades with depth (known answers: 9.5 at the embedding, 2.8 after block 6, 1.3 after block 21). The three kinds of prompt agree. On the logarithmic axis of the figure this looks like agreement; Table~\ref{tab:forget} shows what is left.
+\item \textbf{Real edits end with the same spectrum.} At the embedding an edit of one token has a flat spectrum. After block 6 the edits lie in the band of the noise curves. Of the noise spectra, white is nearest to a real edit's after blocks 0 and 6, and $\rho = 0.95$ to $1$ from block 13 on: a real edit grows a low-frequency excess with depth (a change of the first letter's case reaches 4.5 to 6.9 at frequency 0 after block 21).
 \item \textbf{The network is not a filter along the tokens, though it is linear in size.} A filter would multiply whatever spectrum comes in by a fixed curve, so power out over power in would be one curve for every $\rho$. It is not: the output depends on the input far less than that, so the ratio is a different curve for each $\rho$. The network replaces most of the pattern along the tokens with its own. In size the response is close to linear: for one $\rho$ the ratio changes by about 10\% at most between noise of 3\% and of 30\% of the state.
-\item \textbf{Noise that is the same at every token ends only a little larger.} With noise of 30\% of the state, the size of the difference at the last layer, as a fraction of the state:
+\item \textbf{Noise that is the same at every token ends only a little larger.} With noise of 30\% of the state, the size of the difference at the last layer, as a fraction of the state, for known answers:
 \begin{center}
 \small
 \begin{tabular}{lcc}
@@ -141,16 +141,17 @@ Average over the user's tokens & 0.021 & 0.029 \\
 \bottomrule
 \end{tabular}
 \end{center}
-In the average over tokens the two start a factor of four apart and end a factor of 1.4 apart.
-\item \textbf{Flips do not depend on the pattern until the noise is as large as the state.} At 30\% of the state about 1.3\% of the answers flip for every $\rho$. At 100\% it is 24\% for $\rho \le -0.5$ and 54\% for $\rho = 1$. The overlap of the difference with the gradient at layer 21 shows no trend with $\rho$ (0.7 to 1.1 times what a random vector would give).
-\item \textbf{One changed token:} noise at one token and a real edit fall off alike along the prompt, up to block 13.
+In the average over tokens the two start a factor of four apart and end a factor of 1.4 apart. For the three kinds of prompt (known answers, benchmarks, refusal) the same push at every token ends 1.22, 1.47 and 1.33 times as large as white noise at the last token, 1.43, 1.74 and 1.54 times in the average over tokens, and 1.19, 1.31 and 1.22 times over all tokens. The size is proportional to the size of the noise from 3\% to 30\% of the state (to 5\%), and bends at 100\%.
+\item \textbf{Flips do not depend on the pattern until the noise is as large as the state.} At 30\% of the state 1.2 to 1.4\% of the known answers flip and 3.7 to 6.4\% of the benchmark answers, with no trend in $\rho$; the typical change of the score is a little larger for the same push at every token than for white noise (1.13 [1.00, 1.23] and 1.30 [1.18, 1.72] times). At 100\% of the state the pattern matters: 24\%, 28\% and 54\% of known answers flip for $\rho = -0.9$, $0$ and $1$, and 41\%, 46\% and 62\% of benchmark answers. The overlap of the difference with the gradient at layer 21 shows no clear trend with $\rho$ at 30\% (0.7 to 1.1 times chance for known answers, 1.2 to 2.1 for benchmarks).
+\item \textbf{One changed token:} up to block 13, noise at one token and a real edit fall off alike with distance along the prompt (the ratio of their sizes is mostly 0.8 to 1.4). By block 21 a change of the first letter's case is about twice as large downstream as the noise; a space before the punctuation stays near 1.
+\item \textbf{The way the noise is drawn does not matter.} The same noise was drawn a second way, as a random field with independent amplitudes at each frequency, from the same random numbers, so the two compare prompt by prompt. The field is circular: the last token is a neighbour of the first, which the chain from token to token is not. At the embedding that changes the average over tokens as it should (1.04 to 1.15 times for $\rho = 0.8$, 0.72 to 0.93 times for $\rho = -0.9$) and the spectra of the short prompts by up to 1.6 times. From block 6 on the spectra agree to 1.06 times, the size over all tokens to 3\% at every depth, the size at the last token and the average over tokens to 5\% at the last layer, the typical change of the score to 8\%, and no difference in flips is distinguishable from zero (largest 3 points). The field was run at 30\% and 100\% of the state, isotropic only.
 \end{itemize}
 
 \paragraph{How much of the pattern is left, and where it went.} The spectrum is a summary of one thing: how alike the differences at two tokens are, as a function of their distance. Table~\ref{tab:forget} gives that directly, as the cosine between the differences at two tokens.
 
 \begin{table}[ht]
 \centering
-\caption{Interim, known answers, noise of 30\% of the state (3\% gives the same to 0.05). The cosine between the differences at two tokens, by depth: for neighbouring tokens, for each $\rho$ and for the two real edits; and for tokens eight apart, for $\rho = 1$ and for white noise. ``Share left'': the last two columns' difference, the share of a common push that is still common. ``Size'': the difference over the state, all tokens, as a multiple of its value at the embedding (range over $\rho$).}
+\caption{Known answers, noise of 30\% of the state (3\% gives the same to 0.05). The cosine between the differences at two tokens, by depth: for neighbouring tokens, for each $\rho$ and for the two real edits; and for tokens eight apart, for $\rho = 1$ and for white noise. ``Share left'': the last two columns' difference, the share of a common push that is still common. ``Size'': the difference over the state, all tokens, as a multiple of its value at the embedding (range over $\rho$).}
 \label{tab:forget}
 \small
 \setlength{\tabcolsep}{4pt}
@@ -172,13 +173,27 @@ Last layer     & 0.15 & 0.18 & 0.22 & 0.25 & 0.27 & 0.29 & 0.29 & 0.48 & 0.09 & 
 \end{table}
 
 \begin{itemize}
+\item \textbf{The three kinds of prompt agree} (Figure~\ref{fig:commonpush}). The share of a common push that is still common, for known answers, benchmark questions and refusal prompts: 0.24, 0.23, 0.28 after block 6; 0.16, 0.11, 0.20 after block 13; 0.08, 0.09, 0.14 after block 21; 0.07, 0.08, 0.10 at the last layer.
 \item \textbf{The forgetting is gradual and not complete.} The neighbours' cosine spans 1.9 at the embedding, 0.54 after block 6, 0.37 after block 13 and 0.14 at the last layer, and the order by $\rho$ is kept throughout. Most of the loss is in blocks 1 to 6.
-\item \textbf{One rule fits every $\rho$ and every distance.} After block 6 the cosine is what white noise has acquired there (0.12, 0.06, 0.02, 0.01 at distances 1, 2, 4, 8) plus a quarter of the correlation that was put in. For $\rho = 0.8$ that gives 0.32, 0.22, 0.12, 0.05 against 0.34, 0.23, 0.14, 0.06 measured; for $\rho = -0.9$, $-0.11$, 0.26, 0.19, 0.12 against $-0.15$, 0.23, 0.16, 0.11. So the network adds a short-range correlation of its own, which is what mixing by attention gives to any input, and keeps a fixed share of the input's correlation whatever its range: 0.87 after the first block, 0.45 after block 3, 0.25 after block 6, 0.16 after block 13, 0.07 at the last layer.
-\item \textbf{Through block 6 the pattern is scrambled more than it is erased.} The difference after block 6 is still 70 to 85\% of its relative size at the embedding, while three quarters of its correlation is gone. With $\rho = 1$ every token is given the same vector $v$. A map that treated every token alike would return the same vector at every token and keep the cosine at 1. What comes back is a quarter common and three quarters particular to the token: the blocks' response to $v$ depends on what the token is. That response is still a function of $v$, and it is linear in $v$ to about 10\%, so the information is not destroyed at that point. It has moved from ``the same at every token'' to ``which direction at which token'', which a spectrum summed over the dimensions cannot see. It is not in the phases of the Fourier transform in particular, and not in higher-order statistics of the noise; the map is close to linear but is a different map at every token. Whether $v$ could be recovered from the difference after block 6 has not been measured.
+\item \textbf{One rule fits every $\rho$ and every distance.} After block 6 the cosine is what white noise has acquired there (0.12, 0.06, 0.02, 0.01 at distances 1, 2, 4, 8) plus a quarter of the correlation that was put in. For $\rho = 0.8$ that gives 0.32, 0.22, 0.12, 0.05 against 0.34, 0.23, 0.14, 0.06 measured; for $\rho = -0.9$, $-0.11$, 0.26, 0.19, 0.12 against $-0.15$, 0.23, 0.16, 0.11. So the network adds a short-range correlation of its own, which is what mixing by attention gives to any input, and keeps a fixed share of the input's correlation whatever its range (over all $\rho$, distances and depths the rule misses by about 0.01, at most 0.064): 0.87 after the first block, 0.45 after block 3, 0.25 after block 6, 0.16 after block 13, 0.07 at the last layer.
+\item \textbf{Through block 6 the pattern is scrambled more than it is erased.} The difference after block 6 is still 70 to 85\% of its relative size at the embedding (73 to 93\% for benchmark questions, 60 to 73\% for refusal prompts), while three quarters of its correlation is gone. With $\rho = 1$ every token is given the same vector $v$. A map that treated every token alike would return the same vector at every token and keep the cosine at 1. What comes back is a quarter common and three quarters particular to the token: the blocks' response to $v$ depends on what the token is. That response is still a function of $v$, and it is linear in $v$ to about 10\%, so the information is not destroyed at that point. It has moved from ``the same at every token'' to ``which direction at which token'', which a spectrum summed over the dimensions cannot see. It is not in the phases of the Fourier transform in particular, and not in higher-order statistics of the noise; the map is close to linear but is a different map at every token. Whether $v$ could be recovered from the difference after block 6 has not been measured.
 \item \textbf{After block 6 the difference is erased as well}: its relative size falls to 26 to 33\% of the input's by the last layer, and the share of the correlation that is left to 7\%.
-\item \textbf{The effect on the answer never had the pattern.} To first order the score changes by the sum over tokens of $a[t] = g[t]\cdot D[t]$. If the contributions $a[t]$ of the tokens were unrelated, $S^2/\sum a^2$ would be 1; if they were all alike it would be the number of tokens, about 15. At the embedding it is 0.93 for $\rho = -0.9$, 0.97 for white noise and 1.37 for $\rho = 1$, though the noise itself is 16 times more aligned between tokens for $\rho = 1$ than for white noise. For the same vector $v$ at every token this number is $\lVert\sum_t g[t]\rVert^2 / \sum_t \lVert g[t]\rVert^2$ on average over $v$, so 1.37 is a statement about the gradient alone. Two things give a value near 1: gradients that point in unrelated directions at different tokens, so that the same vector pushes the score up at one token and down at the next; or a gradient that sits on one or two tokens, so that there is little to add up. The run stores the gradient's length over the tokens together and not token by token, so the two are not separated here. The cosine between the gradients at two tokens, and each token's share of the squared gradient, would separate them. The typical change of the score at 30\% of the state is 0.47 to 0.53 for $\rho \le 0$ and 0.61 to 0.64 for $\rho \ge 0.5$, with intervals that overlap.
-\item \textbf{Real edits go the other way.} The differences of a real edit at neighbouring tokens are about as alike as those of red noise after block 6 (0.32), and then become more alike with depth (0.48 at the last layer; 0.46 at eight tokens' distance, against 0.09 for $\rho = 1$). Noise loses its common part with depth and a real edit gains one. This is the token-average advantage of Section~\ref{sec:white} seen another way.
+\item \textbf{The effect on the answer never had the pattern, because the gradient points differently at every token.} To first order the score changes by the sum over tokens of $a[t] = g[t]\cdot D[t]$. If the contributions $a[t]$ were unrelated, $S^2/\sum a^2$ would be 1; if they were all alike it would be the number of tokens. At the embedding it is 0.93 to 1.45 over all $\rho$ for known answers and 0.93 to 1.81 for benchmark questions, while the noise itself is 15 and 61 times more aligned between tokens for $\rho = 1$ than for white noise. For the same vector at every token this number is $\lVert\sum_t g[t]\rVert^2 / \sum_t \lVert g[t]\rVert^2$, a property of the gradient alone, and it was measured directly: 1.52 [1.44, 1.56] and 1.74 [1.70, 1.93], where the same gradients pointing one way would give 10.9 and 34. Two things could make it small, and the first is the larger part:
+\begin{itemize}
+\item \emph{The gradients at different tokens point in different directions.} At the embedding the cosine between the gradients at neighbouring tokens is 0.17 and 0.15, and at eight tokens' distance 0.02 and 0.04. So the same vector pushes the score up at one token and down at another.
+\item \emph{The gradient is also somewhat concentrated:} 6 of 15 and 13 of 61 tokens carry its square (participation ratio). But giving every token's gradient the same length only moves the number to 1.79 and 2.72.
 \end{itemize}
+Deeper in, the gradients at different tokens become more alike (neighbours 0.30 and 0.27 after block 6, 0.47 and 0.35 after block 21) while the gradient leaves the question's tokens: their share of its square is 0.91 and 0.93 at the embedding, 0.70 and 0.82 after block 6, 0.42 and 0.44 after block 13, 0.01 and 0.06 after block 21, and zero at the last layer, where only the last token counts.
+\item \textbf{Real edits go the other way.} The differences of a real edit at neighbouring tokens are about as alike as those of red noise after block 6 (0.32, 0.36, 0.41 for the three kinds of prompt), and then become more alike with depth (0.48, 0.45, 0.65 at the last layer). At eight tokens' distance they go from 0.09, 0.20, 0.18 after block 6 to 0.46, 0.37, 0.53 at the last layer, against about 0.1 for $\rho = 1$. Noise loses its common part with depth and a real edit gains one. This is the token-average advantage of Section~\ref{sec:white} seen another way.
+\item \textbf{The longer prompts already show what length does.} Benchmark questions have about 61 tokens against 15. For the same push at every token, the power at frequency 0 is 15 after block 6 and 6.1 after block 21 for benchmark questions, against 5.0 and 2.4 for known answers. That is what a common part that spans the whole prompt gives: the share that is left times the number of tokens ($0.23 \times 61 = 14$ and $0.09 \times 61 = 5.5$).
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{spectrum_common_push.png}
+\caption{Top: the cosine between the differences at neighbouring tokens, by depth, for each $\rho$; dotted, the rule ``what white noise has, plus the share left times the correlation put in''. Bottom: the share of a common push that is still common, from tokens 1, 2, 4 and 8 apart. Noise of 30\% of the state, 48 prompts of each kind.}
+\label{fig:commonpush}
+\end{figure}
 
 \paragraph{An early sign, from a trial on two questions of each kind, not a result.} For real edits the first-order sum $S$ does not give the change of the score at the embedding (slope 0.2 for benchmark questions, $-0.15$ for known answers), but does from block 6 on (0.76 to 1.0). That is as expected: swapping a token is not a small change at the embedding.
 
@@ -257,7 +272,7 @@ At the embedding an edit changes one token, so every copy would have the same fl
 \subsection{Stand-ins at the embedding}
 \label{sec:ladder}
 
-(Interim: 48 known-answer questions, from the run of Section~\ref{sec:interim}.)
+(48 prompts of each kind, from the run of Section~\ref{sec:interim}.)
 
 The same idea at the embedding, where the pattern along the tokens cannot differ but the other properties can. Each stand-in is put in at the token the edit changes, with the edit's own length there:
 \begin{itemize}
@@ -271,53 +286,44 @@ Figure~\ref{fig:interimladder} follows each through the layers as a multiple of 
 
 \begin{table}[ht]
 \centering
-\caption{Interim, known answers. Size of each stand-in's difference at the last layer, as a multiple of the real edit's. All are equal at the embedding by construction.}
+\caption{Size of each stand-in's difference at the last layer, over all tokens, as a multiple of the real edit's. All are equal at the edited token at the embedding by construction. The same edit from another question exists only for the change of the first letter's case.}
 \label{tab:ladder}
 \small
 \begin{tabular}{lccc}
 \toprule
- & Last token & Average over the user's tokens & All tokens \\
+ & Known answers & Benchmarks & Refusal \\
 \midrule
-A swap to a random other token & 1.9 & 1.5 & 1.6 \\
-Noise with the covariance of the embeddings & 1.02 & 0.57 & 0.68 \\
-Plain random noise & 0.83 & 0.49 & 0.59 \\
-The edit with its sign reversed & 0.68 & 0.38 & 0.46 \\
+A swap to a random other token & 1.6 & 2.0 & 2.2 \\
+The same edit, from another question & 0.98 & 0.95 & 1.02 \\
+Noise with the covariance of the embeddings & 0.68 & 0.64 & 0.63 \\
+Plain random noise & 0.59 & 0.55 & 0.57 \\
+The edit with its sign reversed & 0.46 & 0.50 & 0.66 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]
+\begin{figure}[p]
 \centering
-\includegraphics[width=0.8\textwidth]{spectrum_ladder_interim_K.png}
-\caption{Interim, known answers. How far each stand-in for a real edit travels next to the edit itself: the size of its difference over the edit's, block by block (1 = the same; all are the same size at the embedding by construction). Top: last token; middle: averaged over the question's tokens; bottom: all tokens. Medians over 48 questions, 95\% bands. This compares sizes by depth; it is not a transfer function. Only the middle panel picks out a frequency: the average over the question's tokens is the part at $f = 0$, so its height is the ratio of the stand-in's $f = 0$ amplitude to the edit's. The bottom panel sums over all frequencies and also includes the template tokens. Figure~\ref{fig:interimspectrum}, in contrast, shows power at $f = 0$ as a share of the total, not as a size.}
+\includegraphics[width=0.9\textwidth]{spectrum_ladder_full.png}
+\caption{How far each stand-in for a real edit travels next to the edit itself: the size of its difference over the edit's, block by block (1 = the same). Rows: at the last token; averaged over the question's tokens; over all tokens. Medians over 48 prompts of each kind, 95\% bands. This compares sizes by depth; it is not a transfer function. Only the middle row picks out a frequency: the average over the question's tokens is the part at $f = 0$, so its height is the ratio of the stand-in's $f = 0$ amplitude to the edit's. The bottom row sums over all frequencies and also includes the template tokens. Figure~\ref{fig:interimspectrum}, in contrast, shows power at $f = 0$ as a share of the total, not as a size.}
 \label{fig:interimladder}
 \end{figure}
 
 \begin{itemize}
-\item \textbf{The order is the same as at layer 6.} The reversed edit does worst, worse than plain noise; noise shaped like embeddings does better than plain noise; nothing random keeps up with the real edit in the average over tokens.
-\item \textbf{A swap to another word travels farther than the edit}, 1.5 to 1.9 times. It changes what is said, and the main report finds that differences of content grow where differences of wording do not.
-\item \textbf{The same edit from another question keeps up with the real one} (Figure~\ref{fig:interimladder}; close to 1 at every depth).
+\item \textbf{The order is the same as at layer 6.} The reversed edit does worst for known answers and benchmarks, worse than plain noise (for refusal prompts it ends level with the noise); noise shaped like embeddings does a little better than plain noise; nothing random keeps up with the real edit in the average over tokens. On the score, plain noise moves it 1.7 and 1.3 times as much as the edit (known answers, benchmarks), embedding-shaped noise 2.2 and 1.4 times, and the reversed edit 0.95 and 0.74 times: as at layer 6, how far a difference travels and how far it moves the answer are different things.
+\item \textbf{A swap to another word travels farther than the edit}, 1.6 to 2.2 times. It changes what is said, and the main report finds that differences of content grow where differences of wording do not.
+\item \textbf{The same edit from another question keeps up with the real one} (0.95 to 1.02; close to 1 at every depth in Figure~\ref{fig:interimladder}).
 \item \textbf{The share left cannot be compared between the two places.} Of the difference at the embedding about nothing is left along itself even for the real edit ($-0.08$): the first blocks rewrite an embedding difference whatever it is. That is why the table above gives sizes, and the one for layer 6 gives shares.
 \end{itemize}
 
 \section{Still to come}
 \label{sec:full}
 
-\paragraph{From the run in progress} (48 known-answer questions, 48 benchmark questions, and 48 refusal prompts without scores):
-\begin{itemize}
-\item the spectra of Figure~\ref{fig:interimspectrum} for all three kinds of prompt;
-\item the spectrum of the part along the gradient, and its value at $f = 0$, for noise and for real edits (known answers and benchmark questions);
-\item one changed token: noise at three sizes, and each real edit, against distance along the prompt;
-\item flips and scores by $\rho$ and size;
-\item the stand-ins of Section~\ref{sec:ladder} for benchmark questions and refusal prompts;
-\item one sentence, with numbers, on whether power out over power in is one curve for every $\rho$.
-\end{itemize}
-
 \paragraph{Long prompts.}
 \label{sec:long}
-Not yet run. Neutral passages of 256, 1,024 and 2,048 tokens, with noise on all tokens and at one token only; differences of the state only, no scores. The questions: does the spectrum that the network imposes have a length in tokens of its own, and how far along a long prompt does one changed token reach? The prompts above have at most 22 tokens, so neither can be answered from them.
+Handed to the cluster on 31 December; not yet reported. Sixteen neutral passages at 256, 1,024 and 2,048 tokens, with noise on all tokens ($\rho = -0.9$ to $0.99$ and $1$) and at one token only; differences of the state only, no scores; the cosine between tokens stored out to 512 tokens' distance. The questions: does the spectrum that the network imposes have a length in tokens of its own, and how far along a long prompt does one changed token reach? The prompts above have at most 22 tokens, so neither can be answered from them.
 
-The short prompts leave one thing open that the long ones decide. The share of a common push that is still common does not fall with distance up to eight tokens (after block 6: 0.27 at four tokens, 0.26 at eight). If it holds at any distance, then what is left of red noise is a vector common to the whole prompt, and in a prompt of 2,048 tokens its power at frequency 0 would be 0.07 to 0.25 times 2,048, that is 150 to 500 times the white level, against 1 to 4 times in a prompt of 15 tokens. ``The pattern is forgotten'' would then be true of the correlation between nearby tokens and false of the lowest frequencies. If instead the share falls off with distance, the network has a length of its own. Two more limits of the short prompts: noise with $\rho = 0.95$ is correlated over about 20 tokens, which is longer than these prompts, so $\rho = 0.95$ and $\rho = 1$ are nearly the same thing here; and in the average over tokens white noise is only $\sqrt{15}$, about 4 times, smaller than a common push, where in 2,048 tokens it would be 45 times smaller. The long run should therefore include $\rho = 0.95$, $0.99$ and $1$, and store the cosine between tokens out to several hundred tokens' distance.
+The prompts above leave one thing open that the long ones decide. The benchmark questions, at 61 tokens, already go the first way below. The share of a common push that is still common does not fall with distance up to eight tokens (after block 6: 0.27 at four tokens, 0.26 at eight). If it holds at any distance, then what is left of red noise is a vector common to the whole prompt, and in a prompt of 2,048 tokens its power at frequency 0 would be 0.07 to 0.25 times 2,048, that is 150 to 500 times the white level, against 1 to 4 times in a prompt of 15 tokens. ``The pattern is forgotten'' would then be true of the correlation between nearby tokens and false of the lowest frequencies. If instead the share falls off with distance, the network has a length of its own. Two more limits of the short prompts: noise with $\rho = 0.95$ is correlated over about 20 tokens, which is longer than these prompts, so $\rho = 0.95$ and $\rho = 1$ are nearly the same thing here; and in the average over tokens white noise is only $\sqrt{15}$, about 4 times, smaller than a common push, where in 2,048 tokens it would be 45 times smaller. The long run should therefore include $\rho = 0.95$, $0.99$ and $1$, and store the cosine between tokens out to several hundred tokens' distance.
 
 \section{Earlier work}
 \label{sec:prior}
@@ -347,12 +353,14 @@ A literature search on 31 December (web search, arXiv, OpenAlex, and the lists o
 
 \section{Where the numbers come from}
 
-\begin{tabular}{ll}
+\small
+\begin{tabular}{lp{0.78\textwidth}}
 \toprule
 Section & Folder under \code{results/} of the analysis project \\
 \midrule
 \ref{sec:white} & \code{32g\_embedding\_noise/} \\
-\ref{sec:interim}, \ref{sec:ladder}, \ref{sec:full} & \code{32h\_coloured\_embedding\_noise/} (interim figures: \code{\_smoke/interim\_K/}) \\
+\ref{sec:interim}, \ref{sec:ladder} & \code{32h\_coloured\_embedding\_noise/} (\code{report.md}, \code{summary.json}, \code{gradient\_tokens.json}) \\
+\ref{sec:full} & \code{32h\_coloured\_embedding\_noise\_range/}, when the run on the cluster reports \\
 \ref{sec:surrogates} & \code{52c\_surrogates\_at\_layer6/} \\
 \bottomrule
 \end{tabular}
