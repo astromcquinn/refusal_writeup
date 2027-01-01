@@ -145,8 +145,8 @@ The full run stores one set at a time. This is the first, known answers, as the 
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=\textwidth]{spectrum_interim_K.png}
-\caption{Interim, known answers. Power spectrum of the difference along the user's tokens for isotropic noise of each colour (30\% of the state) and for two real edits, at the embedding and after blocks 6, 13 and 21. The points at the left are the value at frequency 0. Dotted at the embedding: the process as drawn.}
+\includegraphics[width=0.85\textwidth]{spectrum_interim_K.png}
+\caption{Interim, known answers. Power spectrum of the difference along the user's tokens for isotropic noise of each colour (30\% of the state) and for two real edits, at the embedding and after blocks 6, 13 and 21. The strip at the left of each panel is the value at frequency 0. Dotted at the embedding: the noise process as drawn. At the embedding $\rho = 1$ has no power above frequency 0, so only its point at 0 is drawn. Nothing is drawn below 0.04 cycles per token, because these prompts have at most 22 tokens.}
 \label{fig:interimspectrum}
 \end{figure}
 
@@ -183,6 +183,26 @@ Not yet run to the end; the list is what the run stores (check \code{32h}; 48 kn
 \label{sec:long}
 
 Not yet run. Neutral passages of 256, 1,024 and 2,048 tokens, with noise on all tokens and at one token only, state differences only. The questions: does the spectrum the network imposes have a length in tokens of its own, and how far along a long prompt does one changed token reach.
+
+\section{Earlier work}
+\label{sec:prior}
+
+A search by a language-model agent on 31 December (web search, arXiv, OpenAlex; cited-by lists of three papers) found no paper that puts noise with a chosen correlation along the tokens into a language model and follows the spectrum of the difference through the layers. ``Not found'' is the strength of that statement: the closest paper is two weeks old, speech and time-series models were not searched, and the search should be repeated before anything is submitted. The abstract pages of the seven papers marked~$^\ast$ were fetched again and checked by the planner; what is said of the contents of each paper is the agent's reading and has not been checked by a person.
+
+\paragraph{Closest.}
+\begin{itemize}
+\item Feng, \emph{Transformers are wave transformers} (arXiv:2612.24689, December 2026)$^\ast$: a Fourier transform over token positions in Qwen3-0.6B, with edits of equal energy at chosen frequencies put in at a middle layer and read at later heads and at the logits. Single tones in place of random noise, one small model, no spectrum of the difference followed through the layers. It notes that a causal attention matrix that depends on content couples frequencies in general, which is the reason in theory for there being no single transfer curve.
+\item Skrill and Norman-Haignere (NeurIPS 2023): one word is swapped and the change of each unit is followed against distance in tokens, by layer, in GPT-2, LLaMA and RoBERTa. The decay moves from exponential toward a power law with depth. This is the impulse response of a real edit; the run's own should be set against that form.
+\item Luick, \emph{Universal response and emergence of induction in LLMs} (arXiv:2411.07071)$^\ast$: one token's input is scaled by a small amount in Gemma-2-2B among others; the response is linear below about 10\%, and it peaks again at the offset of a repeated pattern, which depends on content.
+\end{itemize}
+
+\paragraph{The spectrum of the states themselves, not of a difference.} He et al., \emph{Fourier Transformer} (arXiv:2305.15099)$^\ast$, Kai et al. (arXiv:2505.00570), Starodubcev et al. (arXiv:2612.42077)$^\ast$ and Cagnetta and Acevedo (arXiv:2611.18089)$^\ast$ find that the states are nearly white along the tokens at the embedding and redden with depth, in encoder and decoder models. The argument that self-attention is a low-pass filter comes from vision transformers (Wang et al., arXiv:2203.05962) and is disputed (Dovonon et al., arXiv:2401.04301).
+
+\paragraph{Response over distance.} Olivieri and P\'erez Rodr\'iguez (arXiv:2605.25225)$^\ast$ and Br\"andel, K\"ohler and Rheinbach (arXiv:2606.29139)$^\ast$ measure response functions and gradients over token distance; the second finds a power-law decay that is absent in untrained models.
+
+\paragraph{Noise at the embedding for other purposes} (noisy embeddings in fine-tuning, the corruption step of causal tracing, smoothing defences) is white along the tokens wherever the agent could check, and no spectrum along position is measured.
+
+\paragraph{What this leaves.} That the states redden with depth, that small perturbations get a linear response, and that a one-token change decays over later tokens are in print, and the run confirms them. Not found elsewhere: the sweep over colours with the result that the input's colour is forgotten within a few blocks; the spectrum of the \emph{difference} by layer; the spectrum of the part along the gradient; and surrogates matched in the spectrum along the tokens (Section~\ref{sec:surrogates}). The closest surrogate test, Lee and Heimersheim (arXiv:2410.12555), matches the covariance across residual dimensions and not the token axis.
 
 \section{Where the numbers come from}
 
