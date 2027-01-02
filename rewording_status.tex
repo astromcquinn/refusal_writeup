@@ -18,7 +18,7 @@
 
 \title{How a chat model handles the noise of wording:\\where the project stands}
 \author{Status report, not a paper draft}
-\date{31 December 2026}
+\date{1 January 2027}
 
 \begin{document}
 \maketitle
@@ -39,7 +39,7 @@ with $g$ the gradient of the score and $C$ the covariance of the noise in the st
 \begin{enumerate}
 \item \textbf{The noise is carried, not amplified.} Relative to the model's internal state it shrinks or stays level over the whole prompt; for refusal prompts it shrinks in all eight models, and this is learned in training. For known answers and benchmark questions, followed from the embedding, a small edit shrinks in Gemma; in Qwen it shrinks for benchmark questions and about holds its size for known answers, and in untrained copies it grows (Figure~\ref{fig:growthknown}). Random noise put in at the same tokens fades more than a real edit does, in the larger models several times more. At the last token it mostly stays, and the content gains on it: a small difference that changes the answer starts far below the wording and ends above it, in every one of 13 test models. Larger models do this better for known answers and benchmarks. Most of a difference that enters by the middle of the network is erased along its own direction and replaced by new ones, in all eight models; the state itself is kept, and a small difference of content is erased as much as one of wording, so this is a response to any early departure and not to wording in particular (Section~\ref{sec:growth}).
 \item \textbf{Few directions matter for the answer, and a rewording has little along them.} The model has directions along which a tiny push changes the answer and is amplified. Rewordings hardly touch them, as almost any vector in several thousand dimensions hardly would; against chance a rewording overlaps more, not less. Turned onto the gradient at the same size, a rewording of a known answer or a rephrasing of a benchmark question flips most answers, in all eight models; a small edit of a benchmark question is too small to. A searched suffix of tokens flips a confident answer too, but by a large change and not by reaching these directions. How far above chance the overlap is depends on the set: little for our own known answers, several times for benchmark questions and for a published set of harder facts, far more for refusal prompts near the boundary. For benchmark questions and requests it is higher where the answer is a close call (for benchmark questions because the state of a confident question stops varying along the directions from which the answer is read; Gemma 2B, exploratory): far lower for confidently answered benchmark questions in six of seven test models and for clearly harmful requests in all seven, but for harmless requests in only three. For known answers, ours and the published set, it does not depend on the margin (Sections~\ref{sec:directions} and~\ref{sec:popqa}).
-\item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal, for benchmark questions and, in small changes, for known answers. For known answers that are rephrased it is less linear. This is about real rewordings, which move little along the gradient. The score as a function is not that linear: a step of 4\% of the state straight along the gradient already misses its first-order value by 0.13 to 0.41 in every one of eight models, with no trend in model size shown (Table~\ref{tab:fixedsize}). That test is at the \emph{template tokens}: the five fixed tokens with which every chat prompt ends, after the user's text, and of which the last token is the fifth (defined in Section~\ref{sec:setup}). With every token position, small edits give a nearly linear response from layer 6 on in Gemma 2B; in the seven other models that holds for benchmark questions in five and for known answers only from the second half of the network (Section~\ref{sec:linear}). All of this is about the first token: on the published set the first-token gap is linear late in the network and the whole-answer margin is not (Section~\ref{sec:popqa}).
+\item \textbf{The answer responds almost linearly.} From the middle layers on, the change of the answer is the gradient times the change of the state, for refusal, for benchmark questions and, in small changes, for known answers. For known answers that are rephrased it is less linear. This is about real rewordings, which move little along the gradient. The score as a function is not that linear: a step of 4\% of the state straight along the gradient already misses its first-order value by 0.13 to 0.41 in every one of eight models, with no trend in model size shown (Table~\ref{tab:fixedsize}). That test is at the \emph{template tokens}: the five fixed tokens with which every chat prompt ends, after the user's text, and of which the last token is the fifth (defined in Section~\ref{sec:setup}). At the same tokens, for rephrased known answers the nonlinear part lowers the right answer's lead, in five of seven models in both directions, and less than a random state-shaped change of the same length does (Table~\ref{tab:curve}). The linearity is not what training adds: at equal noise, copies with untrained or shuffled weights are the more linear, and a real edit is not favoured over other differences of its length; training keeps the noise small (Section~\ref{sec:linear}). With every token position, small edits give a nearly linear response from layer 6 on in Gemma 2B; in the seven other models that holds for benchmark questions in five and for known answers only from the second half of the network (Section~\ref{sec:linear}). All of this is about the first token: on the published set the first-token gap is linear late in the network and the whole-answer margin is not (Section~\ref{sec:popqa}).
 \item \textbf{Whether an answer flips is then a matter of how close it was to the decision boundary} (Section~\ref{sec:flips}).
 \item \textbf{Larger models flip less on our own known answers and on benchmarks,} which they find easy. Their margins are larger or their gradients shorter. On the published set of harder facts flips do not fall with size: the margins grow, and the answers move as much more (Section~\ref{sec:popqa}). Whether width itself helps is unresolved: in wider models the noise overlaps less with the gradient late in the network for known answers and benchmarks, but followed from an early layer the answer gains little for any kind of prompt, and at equal confidence the late gain rests on the smallest model (six models; Section~\ref{sec:size}).
 \item \textbf{Training can remove part of the noise} if the model is asked to answer alike in every wording, or to hold the same state. Asked for the same state at its final layer only, it still blocks the wording in its first layers. Trained on one family of code-made rewordings in each kind of prompt, it works for known answers and for requests and is not shown for benchmark questions. This is a pilot in one model (Section~\ref{sec:train}).
@@ -337,6 +337,43 @@ So results on random noise understate how much of a rewording is carried through
 \item \textbf{The noise is mostly carried.} From the middle to the late layers its size relative to the state is kept or grows in 11 of 13 models for known answers and in 12 of 13 for refusal. The exceptions for known answers, Qwen 32B and Gemma 2 9B, lose about a third of it. They do not erase more of the original difference than the others (0.26 and 0.18 left, against 0.18 to 0.34), and their state does not grow more; their layers write less new difference in other directions (no criterion fixed).
 \item \textbf{Larger models separate the two better, except for refusal.} Over a factor of 100 in size, the late ratio changes by a factor of 0.42 [0.29, 0.61] for known answers and 0.52 [0.39, 0.68] for benchmarks. For refusal it is 0.86 [0.80, 0.92], too small a change to call a trend by the fixed rule. In Gemma 3 the gain for known answers stops at 4B.
 \end{itemize}
+
+
+\paragraph{How content gains: every block writes against both, and a little more against wording} (Gemma 2B only, exploratory, 1 January, nothing fixed in advance; Table~\ref{tab:budget}; proposed by a second outside assessment, Appendix~\ref{sec:review}). The figure shows that content ends above wording, not how it gets there. To see that, we keep a budget of the two block by block at the last token, for the spread the prompts have by themselves, with nothing added: 240 known-answer questions in 29 wordings each, and 300 benchmark questions in 14. The wording variance $T$ is the variance of the state over the wordings of one question, averaged over questions. The content variance is that of the questions' means; here a different question is any other question, not one that differs in a word. If a block adds $\eta$ to the state, and $\epsilon$ is a state's departure from the mean, then exactly
+\begin{equation}
+T_{\text{after}} \;=\; T_{\text{before}} \;+\; 2\,\langle \epsilon\cdot\eta \rangle \;+\; \langle |\eta|^2 \rangle ,
+\label{eq:budget}
+\end{equation}
+with $\eta$ taken about its mean as well. The middle term is the feedback of this section, now for a natural spread: it is negative when the block writes against what it receives. The last term is the new variance the block writes. Both are given as shares of $T_{\text{before}}$, so the growth of the variance in a block is $1 + 2\times\text{feedback} + \text{new}$.
+
+\begin{table}[ht]
+\centering
+\caption{The budget of wording and of content variance at the last token in Gemma 2B (exploratory). Each entry is wording\,/\,content, as a share of the variance that enters the block, with the terms summed over the blocks of a band before dividing. Feedback is negative when the blocks write against what they receive. Block 0 receives neither variance at this token. The 95\% intervals, from resampling questions, are within 0.01 of each value for wording and within 0.06 for content.}
+\label{tab:budget}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Known answers} & \multicolumn{2}{c}{Benchmark questions} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Blocks & Feedback & New & Feedback & New \\
+\midrule
+0 to 5 & $-0.33$\,/\,$-0.27$ & 1.12\,/\,1.14 & $-0.33$\,/\,$-0.30$ & 1.21\,/\,1.25 \\
+6 to 12 & $-0.26$\,/\,$-0.20$ & 0.76\,/\,0.80 & $-0.27$\,/\,$-0.21$ & 0.83\,/\,0.84 \\
+13 to 19 & $-0.19$\,/\,$-0.10$ & 0.62\,/\,0.66 & $-0.21$\,/\,$-0.14$ & 0.67\,/\,0.60 \\
+20 to 24 & $-0.02$\,/\,$0.00$ & 0.33\,/\,0.31 & $-0.03$\,/\,$-0.03$ & 0.31\,/\,0.23 \\
+25 & $+0.02$\,/\,$+0.02$ & 0.35\,/\,0.27 & $+0.05$\,/\,$+0.01$ & 0.33\,/\,0.28 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The noise of wording is not taken out.} Relative to the state it rises from 0.03 after the first block to 0.17 at the end for known answers (from 0.02 to 0.08 with the 13 common rewordings alone), and from 0.01 to 0.04 for benchmark questions.
+\item \textbf{Up to block 19, every block writes against the wording variance it receives and writes about as much anew.} The feedback is $-0.1$ to $-0.4$ a block. Nearly all of it comes from the MLPs; the attention's part stays within 0.10 of zero. From block 20 on there is almost no feedback, and both variances grow with the state.
+\item \textbf{Content is treated almost alike} (Table~\ref{tab:budget}). The blocks do not write against wording and spare content. This is what the added differences showed above, where a difference of content was not erased less than one of wording; here it is seen in the prompts' own spread.
+\item \textbf{What is written against is what differs between prompts, not the state.} In blocks 6 to 13 the same term for the state as a whole, not centred, is $-0.03$ to $+0.01$ for known answers ($-0.08$ to $+0.12$ for benchmark questions), while the wording variance gets $-0.18$ to $-0.42$. In the first six blocks the state as a whole is written against as well ($-0.03$ to $-0.49$, mostly by the attention), so there the writing is not particular to differences.
+\item \textbf{The advantage of content is small in each block and adds up.} From the first block to the last, wording over content falls from 1.3 to 0.22 for known answers (1.2 to 0.10 with the common rewordings) and from 0.31 to 0.16 for benchmark questions. Two things make this. Wording is written against a little more, by 0.03 to 0.12 a block up to block 19, with intervals that exclude zero. Over all blocks this alone gives a factor of 0.36 to 0.48, in all three comparisons. For known answers content is also written faster, above all where attention brings it to the last token: blocks 1, 7 and 13 write 2.6 to 4.3 times the content variance that entered, and 1.7 to 2.0 times the wording variance. That gives a further factor of 0.42 (0.21 with the common rewordings). For benchmark questions this second factor is 1.06 [0.99, 1.14], which is none.
+\end{itemize}
+This is one model, and no untrained copy was run, so it is not known here whether the small advantage is learned. Where the two variances lie, the same budget over the tokens of the question, and the limits are in Appendix~\ref{app:growth}.
 
 
 \paragraph{What is already in print.} Yellin Bergovoy et al.\ \cite{yellin} showed that random noise mostly shrinks relative to the state in small base models. Several other works bear on the erasure.
@@ -713,6 +750,59 @@ where $C$ is the covariance of the noise $\Delta$ over wordings and $\hat g$ the
 
 \paragraph{One gradient for all prompts?} No. For benchmark questions a gradient averaged over other questions works late in the network, but in four models one Jacobian averaged over prompts does not replace the prompt's own gradient (Appendix~\ref{app:linear}, Table~\ref{tab:shared}).
 
+
+\paragraph{Where the response is not linear, it lowers a known answer; and the linearity is not what training adds} (WP64, run on 1 January; readings fixed in advance; eight models for the first part, three architectures for the second; Table~\ref{tab:curve}, Figure~\ref{fig:curve}). Two questions were open. WP60's rows suggested that the nonlinear part of a rephrasing lowers the right answer's lead, but its questions had been chosen with a positive margin at the original wording, which alone would produce that pattern. And the linear response to wording could be something training produces, which had not been measured in untrained networks.
+
+\emph{Does curvature cost margin?} For a step from wording $a$ to wording $b$ of one question, with $\Delta$ the difference of their states at the five template tokens of the layer matched to 21, the nonlinear part is the change of the score less $g\cdot\Delta$. It is taken forward (the step put into $a$'s run, $g$ at $a$) and backward (the reverse step put into $b$'s run, $g$ at $b$). A score that bends downwards along the step gives both negative; a reference wording that is only high by chance gives the forward part negative and the backward part positive. The pairs read are \emph{unselected}: $a$ is a small edit and $b$ another rewording, so neither was chosen for its score. Values are means over 48 questions in units of the root mean square change of the score.
+\begin{itemize}
+\item \textbf{For rephrased known answers the nonlinear part lowers the lead, in both directions.} Forward it is $-0.08$ to $-0.36$ and backward $-0.07$ to $-0.41$ over the seven test models. Both are below zero with their intervals in five of the seven and in Gemma 2B. In Gemma 9B only the backward part is ($-0.08$ [$-0.22$, $0.03$] forward), and in Qwen 1.5B only the forward part. The criterion fixed in advance needed Gemma 9B, so the reading is \emph{in part}. No model has a half above zero.
+\item \textbf{It is not an effect of how the questions were chosen.} The pairs that start from the original wording, whose margin was positive by choice, give nearly the same ($-0.13$ to $-0.37$ forward), and the backward part is nowhere positive.
+\item \textbf{For benchmark questions it is small.} Forward $-0.20$ to $+0.01$, backward $-0.06$ to $+0.01$. The forward part is below zero in five of the seven test models and the backward part in two; both in one (\emph{no}). For small edits it is at most 0.15 for known answers and 0.06 for benchmark questions. For refusal prompts (pairs from the original only) it has no common sign.
+\item \textbf{It is not the rewording's own.} The second-order (even) part of a rephrasing of a known answer is $-0.08$ to $-0.30$. A random vector of the same length drawn from the covariance of the set's states gives $-0.16$ to $-0.74$, so the rephrasing does 0.23 to 0.84 of what the random vector does, and another question's rewording scaled to that length does about as much as the rephrasing (the ratio is 0.54 to 1.53 in six models). For benchmark questions the ratio to the random vector is 0.19 to 0.73 in six. An isotropic vector of that length does little ($0.00$ to $-0.18$). So any state-shaped change of that length lowers a known answer's lead through curvature, and a rephrasing does so less than a random one. This is the same order as WP60 found for the part across the gradient (Table~\ref{tab:fixedsize}).
+\item \textbf{The part across the gradient carries it}, against what we expected. For known answers the even part of the rephrasing's component across the gradient is $-0.01$ to $-0.27$ and that of its component along the gradient $0.00$ to $-0.10$; the part across is the larger in five of seven. For benchmark questions the part along \emph{raises} the lead ($0.00$ to $+0.08$, above zero with its interval in six) and the part across lowers it ($-0.01$ to $-0.13$).
+\item \textbf{First-order losses arrive, first-order gains do not in full} (known answers, rephrasings): where $g\cdot\Delta$ predicts a loss, 0.98 to 1.56 of it is realised; where it predicts a gain, 0.15 to 0.87. For benchmark questions the two are 0.99 to 1.41 and 0.77 to 1.04.
+\item \textbf{Few answers are at stake.} The share of rephrasings that flip the answer in fact, less the share that do so to first order, is $-0.8$ to $+1.0$ points for known answers outside Qwen 0.5B ($+10.9$ [2.1, 20.1] there) and $-0.5$ to $+4.2$ points for benchmark questions (above zero with its interval in Qwen 3B only).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{WP64, rephrasings, the five template tokens at the layer matched to 21. The nonlinear part of the step between two wordings of a question, neither chosen for its score, expanded at the first wording (forward) and at the second (backward); means over 48 questions in units of the root mean square of the change, intervals from resampling questions; negative lowers the right answer's lead. ``Own over random'': the even part of a rephrasing from the original wording over that of a random vector of the same length with the covariance of the set's states (for Qwen 0.5B on benchmark questions the random vector's even part is near zero and the ratio means nothing).}
+\label{tab:curve}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l cc cc cc}
+\toprule
+ & \multicolumn{2}{c}{Known answers} & \multicolumn{2}{c}{Benchmark questions} & \multicolumn{2}{c}{Own over random} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & forward & backward & forward & backward & K & P \\
+\midrule
+Gemma 2B & $-0.29$ [$-0.47$, $-0.11$] & $-0.31$ [$-0.43$, $-0.17$] & $-0.02$ [$-0.05$, $0.01$] & $0.00$ [$-0.03$, $0.03$] & 0.57 & 0.47 \\
+Gemma 9B & $-0.08$ [$-0.22$, $0.03$] & $-0.13$ [$-0.20$, $-0.04$] & $-0.09$ [$-0.12$, $-0.05$] & $0.01$ [$-0.07$, $0.07$] & 0.67 & 0.73 \\
+Qwen 0.5B & $-0.27$ [$-0.50$, $-0.07$] & $-0.41$ [$-0.69$, $-0.16$] & $0.01$ [$-0.01$, $0.02$] & $0.01$ [$-0.01$, $0.02$] & 0.48 & --- \\
+Qwen 1.5B & $-0.36$ [$-0.58$, $-0.15$] & $-0.07$ [$-0.29$, $0.18$] & $-0.03$ [$-0.06$, $0.00$] & $-0.04$ [$-0.06$, $-0.01$] & 0.84 & 0.67 \\
+Qwen 3B & $-0.30$ [$-0.44$, $-0.18$] & $-0.25$ [$-0.34$, $-0.16$] & $-0.20$ [$-0.27$, $-0.13$] & $-0.04$ [$-0.14$, $0.04$] & 0.66 & 0.61 \\
+Qwen 7B & $-0.32$ [$-0.51$, $-0.16$] & $-0.40$ [$-0.62$, $-0.24$] & $-0.10$ [$-0.14$, $-0.06$] & $-0.04$ [$-0.09$, $0.01$] & 0.47 & 0.46 \\
+Qwen 14B & $-0.32$ [$-0.42$, $-0.22$] & $-0.35$ [$-0.43$, $-0.24$] & $-0.05$ [$-0.10$, $-0.02$] & $-0.06$ [$-0.11$, $-0.01$] & 0.23 & 0.19 \\
+Qwen 32B & $-0.33$ [$-0.50$, $-0.16$] & $-0.31$ [$-0.41$, $-0.20$] & $-0.02$ [$-0.05$, $-0.00$] & $0.00$ [$-0.04$, $0.04$] & 0.39 & 0.22 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.86\textwidth]{wp64_nonlinear_part.png}
+\caption{WP64: the nonlinear part of a rephrasing's effect on the score, forward and backward, by model, with intervals from resampling questions. Top: pairs of wordings of which neither was chosen for its score. Bottom: pairs that start from the original wording.}
+\label{fig:curve}
+\end{figure}
+
+\emph{Is the linear response to wording learned?} Three architectures (Gemma 2B, Qwen 1.5B, Qwen 7B), each as the chat model, its base model, three copies with untrained weights and two with shuffled weights. A small edit that keeps the number of tokens (32 questions of each set) is put in at every token of the layer matched to 6, scaled to a fixed size, with both signs; the change of the last layer's state at the last token is split into its odd part and its even part. The nonlinearity per unit of noise is the ratio of the even to the odd part, divided by the size put in or by the size that arrives. The same is done for controls with the edit's length at every token: another question's edit, a random combination of that network's states, and an isotropic vector. Read at 4\% of the state; numbers in Table~\ref{tab:learned} (Appendix~\ref{app:linear}).
+\begin{itemize}
+\item \textbf{At equal noise the trained network is the less linear one.} Per unit that arrives, the untrained copies have 0.05 to 0.11 of the chat model's nonlinearity and the shuffled copies 0.11 to 0.47, in all six cells. Per unit put in, the untrained copies have 0.18 to 0.61 in all six; the shuffled copies have 0.47 to 0.79 for benchmark questions and are undecided or the other way for known answers (0.86 [0.71, 1.11], 0.77 [0.58, 1.11], and 1.49 [1.26, 1.61] in Qwen 7B). This was expected of a network that computes little, and alone it would not decide the question.
+\item \textbf{The trained network is not tuned to wording.} The test is whether a real edit is more linear than the controls in the chat model by more than it is in the copies. The ratio of ratios would have to be 0.8 or less. Per unit put in it is 0.94 to 1.54 against both controls and both kinds of copy, in all six cells; per unit that arrives it is 0.82 to 1.67. The nearest cell is Qwen 7B on known answers against another question's edit (0.82 [0.70, 0.94] and 0.84 [0.71, 0.96], per unit that arrives only). In the chat models themselves a real edit is 0.92 to 1.43 times as nonlinear per unit put in as a control of its length (ratios of medians), so if anything a little less linear. In the untrained copies every direction gives nearly the same.
+\item \textbf{Chat tuning does not add it either.} The same test against the base model fails in all six cells. Per unit that arrives the base model has 0.41 to 0.72 of the chat model's nonlinearity, below 1 with its interval in five of six.
+\item \textbf{What training adds is that the noise stays small.} The same edit is 0.07 to 0.18 of the state at this layer in the chat models and 0.21 to 0.49 in the copies, and a change of 4\% of the state put in there arrives at the last token's last state as 0.9 to 2.9\% of it in the chat models and as 3.5 to 6.6\% in the copies. So the near-linear response to a small edit is what a small change gets in any of these networks; the trained ones are more curved per unit and keep the unit small (Section~\ref{sec:growth}). Limits: three architectures, two of them Qwen; one kind of rewording; the last layer's state and not a score; it shows what training produces, not what it aims at.
+\end{itemize}
 
 \paragraph{What is already in print.} That a middle layer can be read linearly is not new, and this section should be cited as a tool whose range was measured, not as a discovery.
 \begin{itemize}
@@ -1132,6 +1222,7 @@ Table~\ref{tab:flip}, the smallest flipping change and the searched suffix & \co
 Table~\ref{tab:pushback}, the writing against a difference taken out; noise at the embedding & \code{58\_without\_pushback/} \\
 The control run on the removal & \code{61\_removal\_controls/} \\
 Table~\ref{tab:fixedsize}, a change of fixed size and a rewording split along and across the gradient & \code{60\_fixed\_size\_linearity/} \\
+Tables~\ref{tab:curve} and~\ref{tab:learned}, Figures~\ref{fig:curve} and~\ref{fig:kappa}: the nonlinear part of a rewording's effect, and nonlinearity in trained and untrained copies & \code{64\_learned\_linearity/} \\
 The gradient's path through the layers; the state and a rewording against it; the margin from the state & \code{48r\_gradient\_path/}, \code{48s\_alignment\_path/}, \code{48t\_margin\_from\_state/} \\
 Table~\ref{tab:shared}, one Jacobian for all prompts & \code{51\_shared\_jacobian/} \\
 Table~\ref{tab:formats}, the same facts in two formats & \code{50\_answer\_formats/} \\
@@ -1143,6 +1234,7 @@ Growth for known answers; gradients over few directions & \code{42\_what\_reword
 Erased differences, Table~\ref{tab:surv}; clear requests, Table~\ref{tab:clear}; width at equal confidence & \code{49\_clear\_and\_erased/}; for Gemma 2B also \code{30\_removed\_or\_diluted/}, \code{30b\_review\_check/} \\
 Erasure by entry layer & \code{52\_erasure\_by\_layer/} \\
 Figure~\ref{fig:content}, wording against content & \code{45\_wording\_against\_meaning/} \\
+Table~\ref{tab:budget}, the budget of wording and content variance by block & \code{32i\_covariance\_budget/} \\
 Figure~\ref{fig:collective}, amplified directions & \code{09c\_overview\_figure/}, \code{48b\_growth\_by\_layer/}, \code{48e\_curves\_by\_layer/}, \code{48\_directions\_and\_linearity/}, \code{09\_collective/}, \code{18\_scale/}, \code{29\_size\_ladder/} \\
 Refusal direction & \code{03\_refusal\_direction/}, \code{06c\_gradient\_direction/} \\
 Figures~\ref{fig:directions}, \ref{fig:linear} and~\ref{fig:width} & \code{48a\_directions\_first\_look/}, \code{48g\_linearity\_by\_score/} \\
@@ -1337,6 +1429,17 @@ Difference added along the gradient & 0.16 & 0.04 & 0.02 & 0.10 & 0.03 & 0.01 & 
 \end{itemize}
 
 \FloatBarrier
+\paragraph{The budget of wording and content variance: further results and limits (to Table~\ref{tab:budget}).}{}
+\begin{itemize}
+\item \textbf{Checks.} Equation~\ref{eq:budget} holds to $10^{-15}$ in every case. The state after the attention of block 6, read separately, equals the state plus the attention part exactly. The states agree with those stored for Figure~\ref{fig:growthknown}b, c to $3\times10^{-6}$.
+\item \textbf{The part from feedback does not depend on the set of wordings; the part from new variance does.} With the 16 wordings of Figure~\ref{fig:content} alone, wording over content falls from 1.1 to 0.25. The feedback's factor is 0.39, as with all 29 wordings (0.39) and with the common 13 and the original (0.36); for benchmark questions it is 0.48. The factor from new variance is 0.58, 0.42 and 0.21 for the three sets of known-answer wordings.
+\item \textbf{Questions of one kind.} Take the content variance within a kind of question, with each kind centred on its own mean. At the last token it is hardly there before block 13: 0.03 of the state after block 10, 0.51 after block 18 and 0.59 at the end. In blocks 13 to 19, where it arrives, it is written against less than wording ($-0.08$ against $-0.19$ a block; the difference is $-0.11$ [$-0.12$, $-0.11$]), and 0.95 of what entered is written anew in each block, against 0.62 for wording. Before block 13 it is too small to compare.
+\item \textbf{The directions are partly shared.} Take the 30 leading directions of the content variance, found on half of the questions and tested on the other half. After blocks 0 to 13 they hold 0.96 to 0.97 of the content variance of known answers, and a share of the wording variance that falls from 0.64 to 0.30. After blocks 18 to 25 they hold 0.52 to 0.68 of the content variance and 0.12 to 0.22 of the wording variance. For benchmark questions the late figures are 0.60 to 0.67 and 0.34 to 0.45. A random vector would have 0.013. So late in the network the noise of wording lies mostly outside the content's main directions, more so for known answers, and still 9 to 35 times more inside them than chance.
+\item \textbf{Over the tokens of the question, content does not gain.} With the state averaged over the tokens of the user's text, for which Equation~\ref{eq:budget} is also exact, wording over content hardly changes with depth: 0.67 at the embedding, 0.80 to 0.85 up to the middle and 0.72 at the end for known answers; 0.15 to 0.18 and then 0.13 for benchmark questions. The feedback is smaller than at the last token ($-0.11$ to $-0.13$ a block in blocks 0 to 5, $-0.04$ to $-0.07$ in blocks 6 to 12, above zero from block 20) and the same for wording and content to within 0.03. The gain of content is made at the last token, where the answer is formed.
+\item \textbf{Limits.} One model, nothing fixed in advance, and no untrained or shuffled copy. The budget is at one position, or for an average over positions. The feedback counts only what a block writes along or against what is there, so a block that removes wording in some other way is not seen. Each question has 13 to 28 rewordings, and the intervals come from resampling questions, not wordings. The band averages are weighted by the variance and hide single blocks. The state as a whole includes the part shared by all prompts, which is most of it early on.
+\end{itemize}
+
+
 \section{More on Section~\ref{sec:directions}: directions}
 \label{app:directions}
 
@@ -1535,6 +1638,50 @@ Refusal & Gemma 2B & 0.91 & 0.93 & 0.77 & 0.91 & 0.88 \\
 \end{table}
 
 \FloatBarrier
+\paragraph{Curvature and margin, and whether the linearity is learned: further results and limits (WP64; to Table~\ref{tab:curve}).}{}
+\begin{itemize}
+\item \emph{Checks and recount.} Every engine check passed in all eight models and all 21 arms (the split along and across the gradient to $3\times10^{-8}$; a step of 0.1\% of the state along a rewording's own gradient within 0.2 to 0.9\% of first order; the forward step from the original equal to WP60's stored value to $2\times10^{-4}$; the same tokens in every arm). All seven readings were recounted by the planning session's agent from the two tables of rows, with separate code written from the specification before the run's verdicts were opened: every verdict agrees in every model, set and size.
+\item \emph{The verdict for known answers.} The fixed rule was \emph{holds} in at least five of seven test models with Gemma 9B among them, \emph{in part} in three or four. Five of seven without Gemma 9B is not covered by its wording; it is read as \emph{in part}, as in earlier packages. The backward part is divided by the root mean square of the backward change and the forward part by that of the forward change; with one unit for both, the recount's values differ by up to 0.02 and no verdict changes.
+\item \emph{One question matters in places.} Without the question with the most negative mean, both halves stay below zero in the same five models and in Gemma 2B. That question carries 12 to 24\% of the sum in four of the five and 39\% in Qwen 32B.
+\item \emph{By margin there is no common pattern.} In Gemma 2B and Qwen 1.5B the quarter of known answers nearest the boundary carries most of the forward part ($-0.99$ and $-0.84$ against at most $-0.30$ elsewhere); in Qwen 0.5B and Qwen 7B it is the quarter farthest from it.
+\item \emph{Ratios with a denominator near zero} (another question's edit, and refusal) have intervals of no use. As a difference, the rephrasing's even part is never below the random vector's with its interval, and it is below another question's edit in 5 of 48 cells, all in Gemma 9B or Qwen 3B.
+\item \emph{The second part: choices.} A control must have the edit's length at every token, so another question's edit has to reach at least as far back; only pairs for which eight such questions exist were drawn, which leaves out 8 to 10 pairs of benchmark questions in each architecture and none of known answers. The ratio of ratios is the median over questions of each question's own ratio; with the ratio of medians one component of one cell changes (Qwen 7B, known answers, chat against base, against the random combination of states) and no verdict does.
+\item \emph{The second part: what is beside the reading.} The ratio of even to odd part grows in proportion to the size put in (slopes of 0.85 to 1.01 between 2\% and 4\%), so second order dominates. At the layer matched to 13 the picture is the same (copies at 0.09 to 0.64 of the chat model per unit that arrives; the ratio of ratios 0.86 to 1.28 per unit put in). One verdict is close to its threshold: ``less linear per unit put in'' for benchmark questions in Qwen 7B rests on 0.79 [0.65, 0.95] against a bar of 0.8, and one of the two shuffled copies alone gives 0.83.
+\item \emph{The controls are not alike across networks.} Two questions' states at the template tokens differ by 0.10 to 0.22 of their length in the chat models at this layer and by 0.67 to 1.35 in the copies. A random combination of states is therefore a narrow distribution in a chat model and a wide one in a copy, and in the untrained copies all four kinds of direction give the same nonlinearity.
+\item \emph{At the edit's own size} (the product of two medians, and beyond the sizes measured for the copies, so a rough figure): the ratio of even to odd part would be 0.4 to 0.8 in the chat models, 0.3 to 1.1 in the untrained copies and 0.7 to 1.7 in the shuffled ones. The trained network is then more linear than the shuffled copy in all six cells and not consistently more linear than the untrained one.
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\caption{WP64, the second part: a small edit put in at every token of the layer matched to 6 at 4\% of the state, read on the last layer's state at the last token; medians over 32 questions. ``Copy over chat'': the nonlinearity per unit of noise in the base model, the untrained copies (three seeds pooled) and the shuffled copies (two seeds pooled), over that in the chat model; below 1 means the copy is the more linear. ``Tuned to wording'': the edit's nonlinearity over a control's in the chat model, over the same ratio in the copy, per unit put in; the idea needs 0.8 or less. K known answers, P benchmark questions.}
+\label{tab:learned}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll ccc ccc cc cc}
+\toprule
+ & & \multicolumn{3}{c}{Copy over chat, per unit put in} & \multicolumn{3}{c}{per unit that arrives} & \multicolumn{2}{c}{Tuned: random states} & \multicolumn{2}{c}{Tuned: other edit} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}\cmidrule(lr){11-12}
+ & & base & untr. & shuff. & base & untr. & shuff. & untr. & shuff. & untr. & shuff. \\
+\midrule
+Gemma 2B & K & 1.06 & 0.39 & 0.86 & 0.63 & 0.10 & 0.17 & 0.99 & 1.09 & 1.07 & 1.13 \\
+ & P & 1.05 & 0.18 & 0.47 & 0.41 & 0.05 & 0.11 & 1.09 & 1.24 & 1.23 & 1.25 \\
+Qwen 1.5B & K & 1.14 & 0.27 & 0.77 & 0.68 & 0.08 & 0.34 & 1.17 & 1.28 & 1.16 & 1.28 \\
+ & P & 1.23 & 0.20 & 0.67 & 0.68 & 0.11 & 0.47 & 1.32 & 1.47 & 1.29 & 1.40 \\
+Qwen 7B & K & 1.18 & 0.61 & 1.49 & 0.72 & 0.11 & 0.28 & 1.29 & 1.27 & 0.95 & 0.94 \\
+ & P & 1.08 & 0.25 & 0.79 & 0.50 & 0.06 & 0.17 & 1.54 & 1.51 & 1.39 & 1.40 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{wp64_kappa_by_arm.png}
+\caption{WP64, the second part: nonlinearity per unit of noise put in (top) and per unit that arrives (bottom), for the edit itself (own), another question's edit (foreign), a random combination of the network's states (cov) and an isotropic vector (iso), in the chat model, the base model and the copies with untrained (init) and shuffled weights.}
+\label{fig:kappa}
+\end{figure}
+
+\FloatBarrier
+
 \section{More on Section~\ref{sec:train}: the training pilot}
 \label{app:training}
 
@@ -1669,6 +1816,9 @@ The report ``replicates'' linearity; consistency training ``shows'' a mechanism 
 \end{itemize}
 What the referee would let stand today: a rewording of a confidently answered question moves the late state several times farther than the smallest change that flips the answer, and rarely flips it; few directions matter; late in the network small rewordings act nearly linearly on the first-token score; differences added in the first half lose most of their original direction, mainly through the MLPs, and shuffled copies do not do this; directions and overlap follow the answer format; flips sit at small margins and fall with size on easy questions only.
 
+\paragraph{A second outside assessment, on 1 January.} A memo drawn from a discussion with ChatGPT read the report of 31 December. The planning session compared it with the stored results. Every number it quotes is the report's. It proposes to frame the work as how a network processes the natural noise of wording, with stability as what is observed; to describe the erasure as cancelling and rewriting, and not as selective forgetting; and to make PopQA-TP the main set. We agree with these. It also proposes to keep a budget of wording and content variance by layer, which was then done in Gemma 2B (Table~\ref{tab:budget}): the blocks write against both almost alike, which supports its reading and adds that the cancelling is not aimed at wording. Two qualifications. A random vector is not a stand-in for a rewording in how much of it survives, but another question's edit is a near-perfect one, and late in the network a state-shaped random vector moves a known answer's score as much. And its third priority, tests of what is specific to wording, is mostly done (Table~\ref{tab:kept}, Figure~\ref{fig:growthknown}); a change of content confined to one token is still missing. Not yet acted on: whether $\sigma^2 = g^{\top} C g$ leaves the summary, a control in a model family without cancelling between neighbouring layers, and ten citations that are not in our bibliography and are unchecked.
+
+
 \paragraph{The packages.}
 {\small
 \begin{longtable}{p{0.10\textwidth}p{0.55\textwidth}p{0.26\textwidth}}
@@ -1695,6 +1845,7 @@ WP54, added & The cosine of the smallest flipping change with the gradient in al
 WP61 & Is the larger movement of the score under the removal of Table~\ref{tab:pushback} the rewording's own effect enlarged, or what any difference of that size does? Eight models & run and reviewed: it is what a difference of wording of that size does (Section~\ref{sec:growth}) \\
 WP62 & From stored files: does a question's own noise miss its gradient more than another question's, and does the margin over the first-order spread predict flips better than the margin alone? Eight models & run and reviewed on 31 December; Section~\ref{sec:linear} \\
 WP63 & Is the state kept while added differences are erased, does the effect of a step along the gradient move to new directions, and is a difference of content erased less than one of wording? Eight models & run and reviewed on 1 January: the state is kept and a step's effect moves to new directions; content is not erased less than wording; Table~\ref{tab:kept} \\
+WP64 & Does the nonlinear part of a rewording's effect lower the answer's lead when neither wording was chosen for its score, and is it the rewording's own (eight models)? Is a trained network more linear than untrained and shuffled copies at equal noise, and for a real edit in particular (three architectures)? & run and reviewed on 1 January: it lowers the lead of known answers in five of seven, less than a random state-shaped change does; training does not make the network more linear; Tables~\ref{tab:curve} and~\ref{tab:learned} \\
 WP41 & Do the published measures disagree with ours on the same pairs of prompts? & to be specified \\
 WP44 & How far can any wording move a known answer, and how does that change with size? & tried on Gemma 2B; optional now that WP54 has searched for the worst case directly \\
 \bottomrule
